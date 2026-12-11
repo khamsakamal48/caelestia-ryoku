@@ -57,7 +57,7 @@ Scope {
 
     IpcHandler {
         function toggle(drawer: string): void {
-            if (["launcher", "dashboard", "session", "sidebar"].includes(drawer))
+            if (["launcher", "dashboard", "session", "sidebar", "utilities"].includes(drawer))
                 root.toggle(drawer);
         }
 

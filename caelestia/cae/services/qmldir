@@ -3,12 +3,15 @@ singleton AiUsage AiUsage.qml
 singleton Audio Audio.qml
 singleton Brightness Brightness.qml
 singleton Colours Colours.qml
+singleton GameMode GameMode.qml
 singleton Hypr Hypr.qml
+singleton IdleInhibitor IdleInhibitor.qml
 singleton LyricsMatch LyricsMatch.qml
 singleton Nmcli Nmcli.qml
 NotifData NotifData.qml
 singleton Notifs Notifs.qml
 singleton Players Players.qml
+singleton Recorder Recorder.qml
 singleton Screens Screens.qml
 singleton ShellState ShellState.qml
 singleton Time Time.qml

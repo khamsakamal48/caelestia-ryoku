@@ -26,6 +26,7 @@ problem, or changed the files a fix hooks into.
 | [Docked laptop suspends](#16-docked-laptop-suspends) | Lid shut with HDMI and power: works, then goes unreachable about 30 minutes later; black screen on opening the lid | none (`ryoku-power` only) |
 | [Black lock after display sleep](#17-black-lock-after-display-sleep) | Lid shut with HDMI: after the monitor sleeps or switches input while locked, HDMI and VNC are black and ignore clicks | `lock/lock-surface-watchdog.{sh,service}` |
 | [Docked suspend on monitor sleep](#18-docked-suspend-on-monitor-sleep) | Lid shut with HDMI and power: unreachable over SSH/VNC after the screens turn off; on opening the lid the panel is black with only a cursor | `clamshell/install.sh`, `lock/lock-surface-watchdog.sh` |
+| [Kitty stays dark](#20-kitty-stays-dark) | Kitty turns light when Ryoku is in light mode | `kitty/install.sh`, `kitty/kitty-dark.{sh,path,service}` |
 
 Apply them in this order: fix 1 was the root cause behind most of the rest.
 
@@ -744,3 +745,17 @@ inhibitor still overrides logind. The file is not owned by any package, so
 
 **Undo.** `bash fixes/clamshell/install.sh --uninstall` removes it with the
 rest of the clamshell fix.
+
+## 20. Kitty stays dark
+
+**Problem.** In light mode Ryoku's matugen pass renders kitty's palette light
+(`~/.config/kitty/current-theme.conf`). Kitty should keep the dark palette.
+
+**Apply.** `bash fixes/kitty/install.sh`. Ryoku's `~/.cache/ryoku/matugen-carrier.json`
+keeps the dark variant of every colour, so `kitty-dark.sh` writes those to
+`~/.config/kitty/user.conf` (included last by `kitty.conf`, so it wins) and
+signals running kitties to reload. A user path unit re-runs it whenever
+`current-theme.conf` changes, so the palette still follows the wallpaper. It
+refuses to overwrite a `user.conf` it did not write.
+
+**Undo.** `bash fixes/kitty/install.sh --uninstall`.

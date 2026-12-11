@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Caelestia.Config
 import shell.services as R
 import "cae/components"
@@ -189,11 +190,29 @@ Item {
                 }
                 }
 
-                // Clicking the body hides the popup; the notification stays in the sidebar.
+                // Clicking the body opens the app the notification is about, then hides the popup
+                // (it stays in the sidebar). Apps with a freedesktop "default" action get that;
+                // the rest get their window focused by class.
+                Process {
+                    id: focusProc
+                }
                 MouseArea {
                     anchors.fill: parent
                     z: -1
-                    onClicked: R.Notifs.removePopup(card.modelData)
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (card.defaultAction) {
+                            card.defaultAction.invoke();
+                        } else {
+                            const entry = DesktopEntries.heuristicLookup(card.modelData.appName);
+                            const cls = (entry?.startupClass || entry?.id || card.modelData.appName || "").replace(/[^A-Za-z0-9_.-]/g, ".");
+                            if (cls) {
+                                focusProc.command = ["hyprctl", "dispatch", "focuswindow", "class:(?i)^" + cls + "$"];
+                                focusProc.running = true;
+                            }
+                        }
+                        R.Notifs.removePopup(card.modelData);
+                    }
                 }
             }
         }

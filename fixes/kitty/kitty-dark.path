@@ -1,0 +1,9 @@
+[Unit]
+Description=Re-apply kitty's dark palette when Ryoku rewrites its theme
+
+[Path]
+PathChanged=%h/.config/kitty/current-theme.conf
+Unit=kitty-dark.service
+
+[Install]
+WantedBy=default.target

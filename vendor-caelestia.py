@@ -25,10 +25,10 @@ OUT = HERE / "caelestia" / "cae"
 ADAPTERS = HERE / "caelestia" / "cae-adapters"
 EXTRAS = HERE / "caelestia" / "cae-extras"
 MODULES = ["modules/dashboard", "modules/bar", "modules/windowinfo", "modules/session",
-           "modules/launcher", "modules/nexus", "modules/sidebar", "modules/osd"]
-ADAPTED = {"Colours", "Players", "Weather", "Notifs"}
+           "modules/launcher", "modules/nexus", "modules/sidebar", "modules/osd", "modules/utilities"]
+ADAPTED = {"Colours", "Players", "Weather", "Notifs", "Recorder"}
 # Reached only through code we leave out; nothing shown needs them.
-SKIP = {"Recorder", "Wallpapers"}
+SKIP = {"Wallpapers"}
 # Wallpaper / colour-scheme pickers, which drive Caelestia's CLI; Ryoku owns these.
 EXCLUDE = {
     "modules/launcher/WallpaperList.qml",
@@ -43,6 +43,9 @@ EXCLUDE = {
     "modules/nexus/pages/wallandstyle/WallpaperSelect.qml",
     # Drawn from Ryoku's tray daemon instead (cae-extras/modules/bar/popouts/DaemonTrayMenu.qml).
     "modules/bar/popouts/TrayMenu.qml",
+    # Ryoku owns notifications; the panel's toast stack is not carried.
+    "modules/utilities/toasts/Toasts.qml",
+    "modules/utilities/toasts/ToastItem.qml",
 }
 ASSETS = ["bongocat.gif", "logo.svg", "kurukuru.gif"]
 
@@ -65,6 +68,11 @@ PATCHES = [
     ("utils/Paths.qml",
      "return toLocalFile(path.replace(/~|(\\$({?)HOME(}?))+/, home));",
      "return toLocalFile(path.replace(/^root:\\//, root.shellRoot).replace(/~|(\\$({?)HOME(}?))+/, home));"),
+    # The recordings list shows where Ryoku's recorder saves (its Hub setting).
+    ("utils/Paths.qml", "import Caelestia.Config\n", "import Caelestia.Config\nimport Ryoku.Ui.Singletons as RUi\n"),
+    ("utils/Paths.qml",
+     'Quickshell.env("CAELESTIA_RECORDINGS_DIR") || `${videos}/Recordings`',
+     "RUi.Paths.recordingsDir"),
     ("utils/SysInfo.qml",
      "Qt.resolvedUrl(`${Quickshell.shellDir}/assets/logo.svg`)",
      'Qt.resolvedUrl("../assets/logo.svg")'),
@@ -133,11 +141,6 @@ PATCHES = [
      "                if (command.length === 1 && ryoku)\n                    R.SessionActions.run(ryoku);\n"
      "                else if (command.join(\" \") === \"caelestia shell nexus open\")\n                    WindowFactory.create();\n"
      "                else if (!SessionManager.exec(command))\n                    Quickshell.execDetached(command);"),
-    # Utilities (Panels sub-page 5) is cut below, so the taskbar component sub-pages
-    # after it each move up one index. Ascending order keeps each match unique.
-    *(("modules/nexus/pages/panels/TaskbarPanel.qml",
-       f"onClicked: root.nState.openSubPage({i})", f"onClicked: root.nState.openSubPage({i - 1})")
-      for i in range(6, 11)),
     # Tray: Ryoku's daemon (R.Tray) is the StatusNotifier host, not Quickshell's SystemTray.
     # Its watcher announces items as ":1.x" but withdraws them as ":1.x/StatusNotifierItem",
     # which Quickshell's host never matches, so quit apps left stale icons. Models hold
@@ -290,9 +293,6 @@ NEXUS_CUTS = [
     ("modules/nexus/PageRegistry.qml", 'label: Tr.tr("Plugins")', 8, None),
     ("modules/nexus/PageCompRegistry.qml", "PlaceholderComp {}", 8, None),
     ("modules/nexus/PageCompRegistry.qml", "PlaceholderComp {}", 8, None),
-    # Caelestia's utilities panel (and its toasts) is not ported; TaskbarPanel's sub-page indices are shifted to match.
-    ("modules/nexus/pages/PanelsPage.qml", 'text: Tr.tr("Utilities")', 8, None),
-    ("modules/nexus/PageCompRegistry.qml", "UtilitiesPanel {}", 16, None),
     # Weather location and units are Ryoku's (its weather daemon).
     ("modules/nexus/pages/LanguageAndRegion.qml", 'text: Tr.tr("Weather")', 8, "Choose your weather location"),
     ("modules/nexus/pages/LanguageAndRegion.qml", "Units for weather temperatures", 8, None),

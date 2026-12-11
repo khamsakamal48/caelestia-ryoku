@@ -19,6 +19,7 @@ import "cae/modules/session" as Session
 import "cae/modules/launcher" as Launcher
 import "cae/modules/sidebar" as Sidebar
 import "cae/modules/osd" as Osd
+import "cae/modules/utilities" as Utilities
 
 // Caelestia's shell frame for Ryoku.
 //
@@ -129,6 +130,13 @@ Scope {
                 width: panel.width * (1 - controls.offsetScale) + win.borderThickness
             }
             PanelRegion {
+                panel: utilities
+                x: win.width - width
+                y: win.height - height
+                width: panel.width * (1 - utilities.offsetScale) + win.borderThickness
+                height: panel.height * (1 - utilities.offsetScale) + win.borderThickness
+            }
+            PanelRegion {
                 panel: notifPopups
                 x: win.width - width
                 width: panel.width * (1 - notifPopups.offsetScale) + win.borderThickness
@@ -221,6 +229,17 @@ Scope {
                 panel: sidebar
                 deformAmount: 0.03
                 implicitHeight: panel.height * (1 / rawDeformMatrix.m22) + 2
+                exclude: sidebar.offsetScale > 0.08 ? [] : [utilsBg]
+                bottomLeftRadius: Math.max(0, Math.min(1, sidebar.offsetScale / 0.3)) * radius
+            }
+
+            PanelBg {
+                id: utilsBg
+
+                panel: utilities
+                deformAmount: sidebar.visible ? 0.1 : 0.15
+                exclude: sidebar.offsetScale > 0.08 ? [] : [sidebarBg]
+                topLeftRadius: Math.max(0, Math.min(1, sidebar.offsetScale / 0.3)) * radius
             }
 
             PanelBg {
@@ -309,10 +328,14 @@ Scope {
                 return y < Math.max(win.contentItem.CC.Config.border.minThickness, win.borderThickness + panelHeight) && withinPanelWidth(panel, x);
             }
 
-            function inBottomPanel(panel: Item, x: real, y: real): bool {
+            function inBottomPanel(panel: Item, x: real, y: real, isCorner = false): bool {
                 const panelHeight = panel.height * (1 - (panel.offsetScale ?? 0));
-                return y > height - Math.max(win.contentItem.CC.Config.border.minThickness, win.borderThickness + panelHeight) && withinPanelWidth(panel, x);
+                return y > height - Math.max(win.contentItem.CC.Config.border.minThickness, win.borderThickness + panelHeight) - (isCorner ? win.borderRounding : 0) && withinPanelWidth(panel, x);
             }
+
+            // Set when the utilities panel was opened by shortcut, so the pointer
+            // being elsewhere doesn't close it straight away (as Caelestia's).
+            property bool utilitiesShortcutActive
 
             function inLeftPanel(panel: Item, x: real, y: real): bool {
                 return x < bar.implicitWidth + panel.x + panel.width && withinPanelHeight(panel, y);
@@ -340,6 +363,8 @@ Scope {
                 if (containsMouse)
                     return;
                 win.screenState.dashboard = false;
+                if (!utilitiesShortcutActive)
+                    win.screenState.utilities = false;
                 win.screenState.osd = false;
                 osd.hovered = false;
                 if (!trayMenuOpen()) {
@@ -373,11 +398,32 @@ Scope {
                 win.screenState.osd = showOsd;
                 osd.hovered = showOsd;
 
+                // Bottom-right corner: Caelestia's utilities panel (record, toggles, keep awake).
+                const showUtilities = !win.controlsOpen && inBottomPanel(utilities, x, y, true);
+                if (!utilitiesShortcutActive)
+                    win.screenState.utilities = showUtilities;
+                else if (showUtilities)
+                    utilitiesShortcutActive = false;
+
                 if (x < bar.implicitWidth) {
                     bar.checkPopout(y);
                 } else if (!trayMenuOpen() && !inLeftPanel(popoutsWrapper, x, y)) {
                     win.popouts.hasCurrent = false;
                     bar.closeTray();
+                }
+            }
+
+            Connections {
+                target: win.screenState
+
+                function onUtilitiesChanged() {
+                    if (win.screenState.utilities) {
+                        // Opened away from the corner (shortcut): keep it until the pointer visits it.
+                        if (!interactions.inBottomPanel(utilities, interactions.mouseX, interactions.mouseY))
+                            interactions.utilitiesShortcutActive = true;
+                    } else {
+                        interactions.utilitiesShortcutActive = false;
+                    }
                 }
             }
 
@@ -446,15 +492,32 @@ Scope {
                     }
                 }
 
-                // Caelestia stacks this under its notification popups and above
-                // its utilities panel; the utilities panel is not carried.
+                // Caelestia's utilities panel (record, quick toggles, keep awake), bottom-right;
+                // it attaches under the notification sidebar while that is open.
+                Utilities.Wrapper {
+                    id: utilities
+
+                    screenState: win.screenState
+                    sidebar: sidebar
+                    popouts: popoutsWrapper.content
+                    horizontalStretch: (sidebarBg.rawDeformMatrix.m11 - 1) / 2 + 1
+                    deformMatrix: utilsBg.rawDeformMatrix
+
+                    anchors.bottom: parent.bottom
+                    anchors.right: parent.right
+                    transform: Matrix4x4 {
+                        matrix: utilsBg.deformMatrix
+                    }
+                }
+
+                // Caelestia stacks this above its utilities panel.
                 Sidebar.Wrapper {
                     id: sidebar
 
                     screenState: win.screenState
 
                     anchors.top: parent.top
-                    anchors.bottom: parent.bottom
+                    anchors.bottom: utilities.top
                     anchors.right: parent.right
                     transform: Matrix4x4 {
                         matrix: sidebarBg.deformMatrix

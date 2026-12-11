@@ -1,0 +1,6 @@
+[Unit]
+Description=Keep kitty on Ryoku's dark palette
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/lib/ryoku-fixes/bin/kitty-dark
