@@ -11,6 +11,7 @@ singleton Nmcli Nmcli.qml
 NotifData NotifData.qml
 singleton Notifs Notifs.qml
 singleton Players Players.qml
+singleton QuickActions QuickActions.qml
 singleton Recorder Recorder.qml
 singleton Screens Screens.qml
 singleton ShellState ShellState.qml

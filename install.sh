@@ -55,7 +55,7 @@ if ! command -v yay >/dev/null; then
 fi
 step "Installing AUR packages"
 yay -S --needed --noconfirm --answerdiff None --answerclean None --removemake \
-    qt6-m3shapes-git libcava ttf-rubik-vf
+    qt6-m3shapes-git libcava ttf-rubik-vf openvpn3
 
 # Google Sans Flex straight from google/fonts: the AUR package pins a file name
 # Google has since renamed, so look the current .ttf up instead.

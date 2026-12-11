@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Bluetooth
+import shell.services as R
 import Caelestia.Components
 import Caelestia.Config
 import Caelestia.I18n
@@ -34,7 +35,10 @@ StyledRect {
 
             seenIds.add(item.id);
             return true;
-        });
+        }).concat(["vpn", "darkMode", "nightLight", "airplane"].filter(id => !seenIds.has(id) && (id !== "vpn" || GlobalConfig.utilities.vpn.selectedProvider.length > 0)).map(id => ({
+                id,
+                enabled: true
+            })));
     }
     readonly property int splitIndex: Math.ceil(quickToggles.length / 2)
     readonly property bool needExtraRow: quickToggles.length > 6
@@ -126,8 +130,8 @@ StyledRect {
                     roleValue: "gameMode"
                     delegate: Toggle {
                         icon: "gamepad"
-                        checked: GameMode.enabled
-                        onClicked: GameMode.enabled = !GameMode.enabled
+                        checked: R.Toggles.gameMode
+                        onClicked: R.Toggles.toggleGame()
                     }
                 }
                 DelegateChoice {
@@ -139,9 +143,33 @@ StyledRect {
                     }
                 }
                 DelegateChoice {
+                    roleValue: "darkMode"
+                    delegate: Toggle {
+                        icon: QuickActions.dark ? "dark_mode" : "light_mode"
+                        checked: QuickActions.dark
+                        onClicked: QuickActions.toggleDark()
+                    }
+                }
+                DelegateChoice {
+                    roleValue: "nightLight"
+                    delegate: Toggle {
+                        icon: "wb_incandescent"
+                        checked: R.Toggles.nightOn
+                        onClicked: R.Toggles.toggleNight()
+                    }
+                }
+                DelegateChoice {
+                    roleValue: "airplane"
+                    delegate: Toggle {
+                        icon: "flight"
+                        checked: QuickActions.airplane
+                        onClicked: QuickActions.toggleAirplane()
+                    }
+                }
+                DelegateChoice {
                     roleValue: "vpn"
                     delegate: Toggle {
-                        icon: "vpn_key"
+                        icon: "vpn_lock"
                         checked: VPN.connected && VPN.status.state !== "needs-auth" && VPN.status.state !== "error"
                         enabled: !VPN.connecting && !VPN.disconnecting
                         isToggle: VPN.status.state !== "needs-auth" && VPN.status.state !== "error"
@@ -153,11 +181,96 @@ StyledRect {
         }
     }
 
+    function tipFor(icon: string): var {
+        const tips = {
+            wifi: [Tr.tr("Wi-Fi"), Tr.tr("Turn the wireless radio on or off")],
+            bluetooth: [Tr.tr("Bluetooth"), Tr.tr("Turn the Bluetooth radio on or off")],
+            mic: [Tr.tr("Microphone"), Tr.tr("Mute or unmute the default input. Lit means live")],
+            settings: [Tr.tr("Settings"), Tr.tr("Open Nexus, Caelestia's settings")],
+            gamepad: [Tr.tr("Game mode"), Tr.tr("Strips animations, blur and gaps and tunes the system for low latency. Only on AC power")],
+            notifications_off: [Tr.tr("Do not disturb"), Tr.tr("Silence popups and sounds; notifications still collect in the sidebar")],
+            vpn_lock: [Tr.tr("VPN"), Tr.tr("Connect or disconnect %1").arg(VPN.active.displayName)],
+            dark_mode: [Tr.tr("Dark mode"), Tr.tr("Switch the whole desktop between light and dark")],
+            light_mode: [Tr.tr("Dark mode"), Tr.tr("Switch the whole desktop between light and dark")],
+            wb_incandescent: [Tr.tr("Night light"), Tr.tr("Warm the screen colour to ease eye strain at night")],
+            flight: [Tr.tr("Airplane mode"), Tr.tr("Turn Wi-Fi and Bluetooth off together, or back on")]
+        };
+        return tips[icon] ?? [icon, ""];
+    }
+
     component Toggle: IconButton {
+        id: tgl
+
+        readonly property var tipInfo: root.tipFor(icon)
+        readonly property string tipState: isToggle ? (checked ? Tr.tr("On") : Tr.tr("Off")) : ""
+        property bool tipShown
+
+        function placeTip(): void {
+            const p = root.mapFromItem(tgl, tgl.width / 2, 0);
+            tip.x = Math.max(0, Math.min(root.width - tip.width, p.x - tip.width / 2));
+            tip.y = p.y - tip.height - Tokens.spacing.small;
+        }
+
         inactiveColour: Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
         fillWidth: true
         isToggle: true
         isRound: true
         shapeMorph: true
+
+        HoverHandler {
+            id: hover
+
+            onHoveredChanged: {
+                if (!hovered)
+                    tgl.tipShown = false;
+            }
+        }
+
+        Timer {
+            interval: 450
+            running: hover.hovered
+            onTriggered: {
+                tgl.tipShown = true;
+                tgl.placeTip();
+            }
+        }
+
+        StyledRect {
+            id: tip
+
+            parent: root
+            visible: tgl.tipShown
+            z: 1000
+            width: 220
+            height: tipText.implicitHeight + Tokens.padding.medium * 2
+            radius: Tokens.rounding.small
+            color: Colours.palette.m3inverseSurface
+
+            Column {
+                id: tipText
+
+                x: Tokens.padding.large
+                y: Tokens.padding.medium
+                width: parent.width - Tokens.padding.large * 2
+                spacing: 2
+
+                StyledText {
+                    width: parent.width
+                    text: tgl.tipState ? `${tgl.tipInfo[0]} · ${tgl.tipState}` : tgl.tipInfo[0]
+                    color: Colours.palette.m3inverseOnSurface
+                    font.weight: Font.Medium
+                    wrapMode: Text.WordWrap
+                }
+
+                StyledText {
+                    width: parent.width
+                    visible: text.length > 0
+                    text: tgl.tipInfo[1]
+                    color: Colours.palette.m3inverseOnSurface
+                    opacity: 0.8
+                    wrapMode: Text.WordWrap
+                }
+            }
+        }
     }
 }

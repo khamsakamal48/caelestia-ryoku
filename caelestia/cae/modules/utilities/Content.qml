@@ -58,6 +58,7 @@ Item {
             id: toggles
 
             Layout.fillWidth: true
+            z: 2
             active: Config.utilities.cards.quickToggles
             visible: active
 
