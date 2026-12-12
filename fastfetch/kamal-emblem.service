@@ -1,0 +1,6 @@
+[Unit]
+Description=Rebuild the Fastfetch portrait from ~/.face
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/share/caelestia-ryoku/fastfetch/refresh.sh

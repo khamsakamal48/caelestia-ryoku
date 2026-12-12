@@ -1,0 +1,10 @@
+[Unit]
+Description=Re-tint the Fastfetch portrait when Ryoku rewrites its theme
+
+[Path]
+PathChanged=%h/.config/kitty/current-theme.conf
+PathChanged=%h/.face
+Unit=kamal-emblem.service
+
+[Install]
+WantedBy=default.target

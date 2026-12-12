@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Use the account picture (~/.face) as the Fastfetch emblem, drawn as dithered
-# grey pixels with the background dimmed (fastfetch/portrait.py).
-# The image is generated here and never committed, so a new account picture is
-# picked up on the next run. Safe to re-run; run as your normal user.
+# Use the account picture (~/.face) as the Fastfetch emblem: black and white,
+# with the theme's primary colour in the mid-tones and the background dimmed
+# (fastfetch/portrait.py). The image is generated, never committed. A user
+# path unit (kamal-emblem.path) rebuilds it when Ryoku rewrites kitty's theme
+# or ~/.face changes, so the tint follows the wallpaper. Safe to re-run; run as
+# your normal user.
 #
 #   fastfetch/install.sh              install / update
 #   fastfetch/install.sh --uninstall  back to Ryoku's emblem
-#   BACKGROUND=cut|dissolve fastfetch/install.sh
-#                                     cut you out of the background, or keep it
-#                                     with dithered edges (default: keep it,
-#                                     dimmed, as a square)
+#   STYLE=tint|pixel|photo            tinted black and white (default), dithered
+#                                     grey pixels, or the photo's own colours
+#   BACKGROUND=keep|dissolve|cut      keep the background, dimmed (default),
+#                                     fade its edges, or cut you out of it
 #
 # The dimming and cut-out use MODNet (Apache-2.0), a 25 MB portrait-matting model, run by
 # onnxruntime from a private venv. Both live in ~/.cache/caelestia-ryoku, so
@@ -28,6 +30,8 @@ RYOKU_EMBLEM="~/.local/share/ryoku/assets/brand/fastfetch-emblem.png"
 WIDTH=40 HEIGHT=20    # cells; the image is square and a cell is about 1:2
 PAD_TOP=2             # blank lines above it; Ryoku's 5 sits the face too low
 
+LIB=$HOME/.local/share/caelestia-ryoku/fastfetch
+UNITS=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-ryoku
 VENV=$CACHE/portrait-venv
 ORT_VERSION=1.32.0
@@ -66,8 +70,11 @@ if [[ ${1:-} == --uninstall ]]; then
     if [[ $(current_source) == "$SRC" ]]; then
         set_source "$RYOKU_EMBLEM" 28 14 5   # Ryoku's default layout
     fi
+    systemctl --user disable --now kamal-emblem.path 2>/dev/null || true
+    rm -f "$UNITS/kamal-emblem.path" "$UNITS/kamal-emblem.service"
+    systemctl --user daemon-reload
     rm -f "$OUT"
-    rm -rf "$VENV" "$MODEL"
+    rm -rf "$VENV" "$MODEL" "$LIB"
     echo "removed: Fastfetch shows Ryoku's emblem again"
     exit 0
 fi
@@ -92,8 +99,16 @@ if ! echo "$MODEL_SHA  $MODEL" | sha256sum -c --status 2>/dev/null; then
     mv "$MODEL.part" "$MODEL"
 fi
 
-"$VENV/bin/python" -I "$HERE/portrait.py" "$MODEL" "$FACE" "$OUT" \
-    --background "${BACKGROUND:-keep}" >/dev/null
+install -Dm755 "$HERE/refresh.sh" "$LIB/refresh.sh"
+install -Dm644 "$HERE/portrait.py" "$LIB/portrait.py"
+printf 'FACE=%q\nOUT=%q\nSTYLE=%q\nBACKGROUND=%q\n' \
+    "$FACE" "$OUT" "${STYLE:-tint}" "${BACKGROUND:-keep}" > "$LIB/options.env"
+"$LIB/refresh.sh"
+install -Dm644 "$HERE/kamal-emblem.path" "$UNITS/kamal-emblem.path"
+install -Dm644 "$HERE/kamal-emblem.service" "$UNITS/kamal-emblem.service"
+systemctl --user daemon-reload
+systemctl --user enable --now kamal-emblem.path >/dev/null 2>&1 \
+    || warn "could not start kamal-emblem.path; the tint won't follow theme changes"
 # A size you picked in the Hub is kept; Ryoku's default 28x14 is too small
 # for a face, so that one is bumped.
 if [[ $(current_source) == "$SRC" && $(current_size) != "28 14" ]]; then

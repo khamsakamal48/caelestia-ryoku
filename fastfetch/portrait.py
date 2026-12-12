@@ -2,7 +2,7 @@
 """Turn the account picture into a pixel-art Fastfetch emblem.
 
     portrait.py MODEL [SRC] [OUT] [--pixels N] [--tones N] [--head F]
-                [--background keep|dissolve|cut]
+                [--background keep|dissolve|cut] [--tint HEX | --photo]
 
 MODEL     MODNet portrait-matting ONNX model (fastfetch/install.sh fetches it)
 SRC       the picture, default ~/.face (the account picture)
@@ -14,6 +14,8 @@ OUT       default ~/Pictures/ryoemblems/kamal.png
           keep: the photo's background, dimmed to half (default)
           dissolve: the same, its edges breaking up into the dither
           cut: the person alone, shoulders fading out at the bottom
+--tint HEX  no pixels: black and white with HEX in the mid-tones
+--photo   skip the grey and the pixels: the crop in its own colours
 
 MODNet finds the person, which sets the head-and-shoulders crop and dims the
 background (or cuts it away). The picture is turned to grey, then pixelated to a
@@ -32,6 +34,9 @@ MATTE = 512                      # MODNet's reference size (a multiple of 32)
 WORK = 1024                      # working resolution before pixelation
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16 + 1 / 32
 DIM = 0.5                        # background brightness when it is kept
+BLACK, WHITE = np.array([8, 6, 6.]), np.array([252, 250, 250.])
+MID_GREY = np.array([140, 140, 140.])
+TINT = 0.45                      # how much of the mid-tones the tint takes
 INK, PAPER = 34, 254             # darkest/lightest grey; the floor keeps a black
                                  # shirt visible against a dark terminal
 
@@ -85,13 +90,46 @@ def edge_fade(margin):
     return np.minimum.outer(ramp, ramp)
 
 
-def portrait(model, src, n, tones, head, background="cut"):
+def hex_rgb(h):
+    h = h.lstrip("#")
+    return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], float)
+
+
+def tinted(gray, tint):
+    """Black and white, with the tint washing only the mid-tones."""
+    g = np.asarray(gray, float) / 255
+    mid = MID_GREY * (1 - TINT) + hex_rgb(tint) * 0.75 * TINT
+    stops = [(0, BLACK), (0.5, mid), (1, WHITE)]
+    xs = [x for x, _ in stops]
+    rgb = np.stack([np.interp(g, xs, [c[ch] for _, c in stops]) for ch in range(3)], -1)
+    return Image.fromarray(rgb.astype(np.uint8)).convert("RGBA")
+
+
+def smooth_alpha(alpha, background):
+    """Alpha for the unpixelated styles: soft where the pixel ones dither."""
+    if background == "cut":
+        a = np.asarray(alpha, float)
+        a = a * np.clip((1 - np.arange(WORK) / WORK) / 0.22, 0, 1)[:, None]
+    elif background == "dissolve":
+        a = 255 * edge_fade(0.16)
+    else:
+        a = np.full((WORK, WORK), 255.0)
+    return Image.fromarray(a.astype(np.uint8))
+
+
+def portrait(model, src, n, tones, head, background="cut", photo=False, tint=None):
     im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
     alpha = matte(model, im)
     box = head_crop(alpha, head)
+    if photo:
+        # The picture as it is: only cropped, colours untouched, no pixels.
+        out = im.crop(box).resize((WORK, WORK), Image.LANCZOS).convert("RGBA")
+        out.putalpha(smooth_alpha(alpha.crop(box).resize((WORK, WORK), Image.LANCZOS), background))
+        return out
     gray = ImageOps.grayscale(im.crop(box).resize((WORK, WORK), Image.LANCZOS))
     gray = ImageOps.autocontrast(gray, cutoff=1)
     alpha = alpha.crop(box).resize((WORK, WORK), Image.LANCZOS)
+    alpha_full = alpha
     if background != "cut":
         # Keep the background but dim it, so bright lights behind you don't
         # outshine your face.
@@ -107,6 +145,10 @@ def portrait(model, src, n, tones, head, background="cut"):
         a = 255 * edge_fade(0.16)
     else:  # keep: the full square, hard edges
         a = np.full((WORK, WORK), 255.0)
+    if tint:
+        out = tinted(gray, tint)
+        out.putalpha(smooth_alpha(alpha_full, background))
+        return out
     alpha = Image.fromarray(a.astype(np.uint8))
     small = pixelate(gray, alpha, n, tones)
     # Whole-number upscale, so kitty gets crisp square pixels.
@@ -124,12 +166,17 @@ def main():
     ap.add_argument("--background", choices=["cut", "dissolve", "keep"], default="keep",
                     help="keep the background, dimmed, as a square (default), "
                          "with dithered edges, or cut the person out")
+    ap.add_argument("--tint", metavar="HEX",
+                    help="smooth black and white, mid-tones washed with this colour "
+                         "(install.sh passes the theme's primary)")
+    ap.add_argument("--photo", action="store_true",
+                    help="the cropped picture in full colour: no grey, no pixels, no dimming")
     a = ap.parse_args()
     out = Path(os.path.expanduser(a.out))
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".tmp.png")
     portrait(a.model, os.path.expanduser(a.src), a.pixels, a.tones, a.head,
-             a.background).save(tmp)
+             a.background, a.photo, a.tint).save(tmp)
     os.replace(tmp, out)
     print(out)
 
