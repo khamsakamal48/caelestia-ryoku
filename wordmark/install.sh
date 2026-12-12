@@ -13,7 +13,7 @@ THEMES=/usr/share/plymouth/themes
 BASE=ryoku            # Ryoku's shipped plymouth theme, copied at install time
 THEME=ryoku-kamal
 LOGO=$HERE/kamal-logo.png
-COVER=$HERE/kamal-reload.gif
+COVER=$HERE/kamal-reload.webp
 
 warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
 
@@ -60,7 +60,7 @@ fi
 # here: it also deletes the cover that is in use.
 want=$(sha256sum "$COVER" | cut -d' ' -f1)
 have=$(python3 -Ic 'import json,sys; print(json.load(open(sys.argv[1])).get("reloadCover",{}).get("path",""))' "$BRAND" 2>/dev/null || true)
-if [[ $have == */$want.gif && -f $have ]]; then
+if [[ $have == */$want.* && -f $have ]]; then
     echo "shell-reload cover is up to date"
 else
     set_cover "$(ryoku-hub reload-cover import "$COVER")"

@@ -40,7 +40,7 @@ It asks for your sudo password once. Re-running it is safe: use it to update, or
 5. **Caelestia settings**: copies starter `~/.config/caelestia/shell.json` and `ai-usage.json` only if you don't have them.
 6. **Bar style**: runs `caelestia-bar.py install`, which copies the style to `~/.local/share/caelestia-ryoku/`, registers it as a built-in in a `user_edits` fork of Ryoku's `BarProducts.qml` (so Ryostore's catalog refresh can't drop it), runs `ryoku materialize`, reloads the shell and selects the style.
 7. **KAMAL wordmark**: runs `wordmark/install.sh`, which swaps Ryoku's pixel `RYOKU` wordmark for `KAMAL` in the same style:
-   - **Shell reload**: imports `wordmark/kamal-reload.gif` (the logo with Ryoku's light sweep, centred on a transparent 1920x1080 canvas so it draws at the same size as Ryoku's) with `ryoku-hub reload-cover import` and sets it as the reload cover (Ryoku Hub > Desktop > General > Reload cover).
+   - **Shell reload**: imports `wordmark/kamal-reload.webp` (the logo with Ryoku's light sweep at 60 fps, centred on a transparent 1920x1080 canvas so it draws at the same size as Ryoku's) with `ryoku-hub reload-cover import` and sets it as the reload cover (Ryoku Hub > Desktop > General > Reload cover).
    - **Boot splash / disk-unlock screen**: copies Ryoku's Plymouth theme to `ryoku-kamal` with `wordmark/kamal-logo.png` as its logo, makes it the default theme, and rebuilds the boot image with `limine-mkinitcpio`. Skipped when nothing changed.
 
    Regenerate the images with `python3 -I wordmark/gen.py`; undo with `wordmark/install.sh --uninstall`.
