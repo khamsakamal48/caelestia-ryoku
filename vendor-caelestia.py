@@ -309,6 +309,10 @@ PATCHES = [
     ('services/VPN.qml',
      '    Timer {\n        id: statusCheckTimer\n',
      '    property int connectPollsLeft: 0\n\n    Timer {\n        id: connectPollTimer\n\n        interval: 2000\n        repeat: true\n        onTriggered: {\n            if (root.connected || root.connectPollsLeft <= 0) {\n                stop();\n                return;\n            }\n            root.connectPollsLeft--;\n            root.checkStatus();\n        }\n    }\n\n    Timer {\n        id: statusCheckTimer\n'),
+    # Utilities panel: the recorder title wraps instead of eliding beside the split button.
+    ("modules/utilities/cards/Record.qml",
+     'text: Tr.tr("Screen recorder")\n                    font: Tokens.font.body.medium\n                    elide: Text.ElideRight\n',
+     'text: Tr.tr("Screen recorder")\n                    font: Tokens.font.body.medium\n                    wrapMode: Text.WordWrap\n'),
 ]
 # Blocks removed whole: (file, the text that starts it, the text that ends it).
 CUTS = [
