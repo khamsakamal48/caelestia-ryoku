@@ -66,10 +66,26 @@ print(json.dumps(m))' "$@")
     ryoku-hub fastfetch save "$model" >/dev/null
 }
 
+# Long readout lines cut off at the window edge instead of wrapping to column
+# 0, under the emblem, in narrow windows. $1 is true to set it, false to drop it.
+set_nowrap() {
+    local model
+    model=$(ryoku-hub fastfetch get | python3 -Ic '
+import json, sys
+m = json.load(sys.stdin)
+if sys.argv[1] == "true":
+    m["display"]["disableLinewrap"] = True
+else:
+    m["display"].pop("disableLinewrap", None)
+print(json.dumps(m))' "$1")
+    ryoku-hub fastfetch save "$model" >/dev/null
+}
+
 if [[ ${1:-} == --uninstall ]]; then
     if [[ $(current_source) == "$SRC" ]]; then
         set_source "$RYOKU_EMBLEM" 28 14 5   # Ryoku's default layout
     fi
+    set_nowrap false
     systemctl --user disable --now kamal-emblem.path 2>/dev/null || true
     rm -f "$UNITS/kamal-emblem.path" "$UNITS/kamal-emblem.service"
     systemctl --user daemon-reload
@@ -118,3 +134,4 @@ else
     set_source "$SRC" "$WIDTH" "$HEIGHT" "$PAD_TOP"
     echo "Fastfetch emblem set to your portrait (shows on the next fastfetch)"
 fi
+set_nowrap true
