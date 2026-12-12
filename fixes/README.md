@@ -15,7 +15,7 @@ problem, or changed the files a fix hooks into.
 | [Wispr Flow](#5-wispr-flow) | No tray icon; ghost frosted panel that eats clicks | `hypr/user-blocks.lua` (wispr-flow) |
 | [Mac Command as Super over VNC](#6-mac-command-as-super-over-vnc) | From macOS Screen Sharing, ⌘ does nothing as Super | `xkb/rules/macvnc`, `xkb/symbols/macvnc_pc`, `hypr/user-blocks.lua` (wayvnc) |
 | [Wallpaper socket crash](#7-wallpaper-socket-crash) | "Quickshell has crashed" dialog at login or after `ryoku update` | `quickshell/wallpaper-socket-crash.patch` |
-| [Tray icons](#8-tray-icons) | Blurry full-colour app icons (Slack, Teams, Wispr Flow) in the bar tray | `tray-icons/apply.sh`, `tray-icons/icons/` |
+| [Tray icons](#8-tray-icons) | Blurry full-colour app icons (Slack, Teams, Wispr Flow, ZapFast) in the bar tray | `tray-icons/apply.sh`, `tray-icons/icons/` |
 | [rclone sleep](#9-rclone-sleep) | Lid shut, then on open: black screen with only a cursor, or a frozen lock screen | `sleep/rclone-sleep@.service` |
 | [Ryo app windows](#10-ryo-app-windows) | Ryoku Settings opens over the bar; Ryoport's SSH terminal and other Ryo apps open as small floating windows outside the gaps | `hypr/user-blocks.lua` (ryo-apps-tile) |
 | [Clipboard in RDP/VM](#11-clipboard-in-rdpvm) | Ctrl+C in a Windows RDP/VM window needs 2-3 tries; Ctrl+X loses the text | `clipboard/wl-clip-persist` |
@@ -226,7 +226,8 @@ busctl --user get-property <bus name> /StatusNotifierItem org.kde.StatusNotifier
 ```
 
 The Slack and Teams glyphs are the apps' own marks with every shape filled
-white. An override replaces the app's icon in every state, so unread badges
+white. ZapFast (a WhatsApp client, tray Id `zapfast`) gets the WhatsApp mark,
+rendered from the Font Awesome glyph (U+F232) in JetBrainsMono Nerd Font. An override replaces the app's icon in every state, so unread badges
 no longer show in the tray.
 
 **Undo.** Remove the entries from `bar.tray.iconSubs` in `shell.json`.
