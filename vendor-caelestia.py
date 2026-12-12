@@ -266,12 +266,13 @@ PATCHES = [
      "            subtext: Tr.tr(\"Each account's 5-hour and weekly use; hover for its email\")\n"
      "            checked: AiUsage.settings.showAccounts\n            onToggled: AiUsage.settings.showAccounts = checked\n        }\n\n"
      "        SelectRow {\n            visible: AiUsage.useDario && AiUsage.settings.showAccounts\n            label: Tr.tr(\"Sort accounts\")\n"
-     "            subtext: AiUsage.settings.accountSort === \"headroom\" ? Tr.tr(\"Most room left first, by the higher of 5-hour and weekly use\") : Tr.tr(\"A to Z by the name shown\")\n"
-     "            menuItems: [nameSort, headroomSort]\n"
-     "            active: AiUsage.settings.accountSort === \"headroom\" ? headroomSort : nameSort\n"
+     "            subtext: AiUsage.settings.accountSort === \"headroom\" ? Tr.tr(\"Most room left first, by the higher of 5-hour and weekly use\") : AiUsage.settings.accountSort === \"requests\" ? Tr.tr(\"Most requests first: the account in use now leads\") : Tr.tr(\"A to Z by the name shown\")\n"
+     "            menuItems: [nameSort, headroomSort, requestsSort]\n"
+     "            active: AiUsage.settings.accountSort === \"headroom\" ? headroomSort : AiUsage.settings.accountSort === \"requests\" ? requestsSort : nameSort\n"
      "            onSelected: item => AiUsage.settings.accountSort = item.value\n\n"
      "            MenuItem {\n                id: nameSort\n\n                text: Tr.tr(\"Name\")\n                icon: \"sort_by_alpha\"\n                value: \"name\"\n            }\n\n"
-     "            MenuItem {\n                id: headroomSort\n\n                text: Tr.tr(\"Most headroom\")\n                icon: \"battery_full\"\n                value: \"headroom\"\n            }\n        }\n\n"
+     "            MenuItem {\n                id: headroomSort\n\n                text: Tr.tr(\"Most headroom\")\n                icon: \"battery_full\"\n                value: \"headroom\"\n            }\n\n"
+     "            MenuItem {\n                id: requestsSort\n\n                text: Tr.tr(\"Most requests\")\n                icon: \"trending_up\"\n                value: \"requests\"\n            }\n        }\n\n"
      "        ToggleRow {\n            text: Tr.tr(\"5-hour session\")\n"
      "            subtext: Tr.tr(\"Usage of the rolling 5-hour limit\")\n"
      "            checked: AiUsage.settings.showSession\n            onToggled: AiUsage.settings.showSession = checked\n        }\n\n"
@@ -298,6 +299,16 @@ PATCHES = [
     # Ryoku already shows its own OSD on key presses, so it does not pop on changes.
     *(("modules/osd/Wrapper.qml", f"root.show();\n            root.{p} =", f"root.{p} =")
       for p in ("muted", "volume", "sourceMuted", "sourceVolume", "brightness")),
+    # VPN toggle: a browser-login connect (openvpn3, netbird) returns before the tunnel is up; keep polling.
+    ('services/VPN.qml',
+     '    readonly property bool connecting: connectProc.running || connectPending\n',
+     '    readonly property bool connecting: connectProc.running || connectPending || connectPollTimer.running\n'),
+    ('services/VPN.qml',
+     '                statusCheckTimer.start();\n            });\n',
+     '                statusCheckTimer.start();\n                // Browser-based logins (openvpn3, netbird) return before the\n                // tunnel is up and nmcli never reports the tun device, so keep\n                // polling until it appears or we give up.\n                root.connectPollsLeft = 45;\n                connectPollTimer.restart();\n            });\n'),
+    ('services/VPN.qml',
+     '    Timer {\n        id: statusCheckTimer\n',
+     '    property int connectPollsLeft: 0\n\n    Timer {\n        id: connectPollTimer\n\n        interval: 2000\n        repeat: true\n        onTriggered: {\n            if (root.connected || root.connectPollsLeft <= 0) {\n                stop();\n                return;\n            }\n            root.connectPollsLeft--;\n            root.checkStatus();\n        }\n    }\n\n    Timer {\n        id: statusCheckTimer\n'),
 ]
 # Blocks removed whole: (file, the text that starts it, the text that ends it).
 CUTS = [
