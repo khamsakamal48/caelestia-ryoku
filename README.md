@@ -44,6 +44,7 @@ It asks for your sudo password once. Re-running it is safe: use it to update, or
    - **Boot splash / disk-unlock screen**: copies Ryoku's Plymouth theme to `ryoku-kamal` with `wordmark/kamal-logo.png` as its logo, makes it the default theme, and rebuilds the boot image with `limine-mkinitcpio`. Skipped when nothing changed.
 
    Regenerate the images with `python3 -I wordmark/gen.py`; undo with `wordmark/install.sh --uninstall`.
+8. **Fastfetch emblem**: runs `fastfetch/install.sh`, which turns your account picture (`~/.face`) into a cream duotone portrait ringed in Ryoku red (`fastfetch/portrait.py`), saves it as `~/Pictures/ryoemblems/kamal.png` and sets it as the emblem with `ryoku-hub fastfetch save`. It also appears as **KAMAL** in Ryoku Hub > Fastfetch > Emblem, so you can switch back and forth there. The portrait is generated, never committed; re-run the script after changing your picture. Tune the crop with `portrait.py --zoom 0.6 --center 0.5,0.35`; undo with `fastfetch/install.sh --uninstall`.
 
 ## Features and changes from upstream Caelestia
 

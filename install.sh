@@ -44,7 +44,8 @@ sudo pacman -S --needed --noconfirm \
     qt6-base qt6-declarative qt6-shadertools qt6-imageformats \
     aubio libpipewire libqalculate \
     ddcutil brightnessctl lm_sensors networkmanager power-profiles-daemon swappy fish \
-    ttf-material-symbols-variable ttf-cascadia-code-nerd
+    ttf-material-symbols-variable ttf-cascadia-code-nerd \
+    python-pillow python-numpy xdg-user-dirs
 
 if ! command -v yay >/dev/null; then
     step "Bootstrapping yay (AUR helper)"
@@ -155,6 +156,9 @@ hyprctl reload >/dev/null || warn "hyprctl reload failed; log out and back in to
 # --- 7. KAMAL wordmark on the boot splash and the shell-reload cover ---------
 step "Installing the KAMAL wordmark (boot splash and shell reload)"
 "$HERE/wordmark/install.sh" || warn "wordmark install failed; re-run wordmark/install.sh"
+
+step "Setting your account picture as the Fastfetch emblem"
+"$HERE/fastfetch/install.sh" || warn "fastfetch emblem failed; re-run fastfetch/install.sh"
 
 step "Done"
 cat <<'EOF'
