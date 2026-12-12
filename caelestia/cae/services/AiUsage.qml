@@ -125,7 +125,11 @@ Singleton {
             "5h-utilization": mean("util5h"),
             "7d-utilization": mean("util7d"),
             "5h-reset": soonest("five_hour"),
-            "7d-reset": soonest("seven_day"),
+            // Every seat states its 7-day reset on its own, not only when that window binds.
+            "7d-reset": (() => {
+                const ts = accs.map(a => a.reset7dAt || ((a.claim ?? "").startsWith("seven_day") ? a.resetAt : 0)).filter(t => t > Date.now());
+                return ts.length ? Math.floor(Math.min(...ts) / 1000) : 0;
+            })(),
             updated_at: Qt.formatTime(darioUpdated, "hh:mm:ss"),
             _recent_days: ledgerDays(darioLedger)
         };
@@ -144,6 +148,14 @@ Singleton {
             return "";
         const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
         return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${Math.max(1, m)}m`;
+    }
+
+    // One rounded unit, for a week-long window: "4d" (from 36h up), "20h", "12m"; empty once passed.
+    function untilResetRough(resetTs: var): string {
+        const s = (parseInt(resetTs) || 0) - now / 1000;
+        if (s <= 0)
+            return "";
+        return s >= 36 * 3600 ? `${Math.round(s / 86400)}d` : s >= 3600 ? `${Math.round(s / 3600)}h` : `${Math.max(1, Math.round(s / 60))}m`;
     }
 
     function formatTokens(n: real): string {

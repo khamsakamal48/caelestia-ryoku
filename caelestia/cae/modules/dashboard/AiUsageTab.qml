@@ -257,6 +257,28 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Tokens.spacing.extraSmall
 
+        // Fixed column widths, so each row's figures line up under the one above.
+        TextMetrics {
+            id: pctMetrics
+
+            font: Tokens.font.body.small
+            text: "100%"
+        }
+
+        TextMetrics {
+            id: resetMetrics
+
+            font: Tokens.font.body.small
+            text: Tr.tr("in %1").arg("23h 59m")
+        }
+
+        TextMetrics {
+            id: reqMetrics
+
+            font: Tokens.font.body.small
+            text: Tr.tr("%1 req").arg(9999)
+        }
+
         Repeater {
             model: AiUsage.accounts
 
@@ -312,28 +334,43 @@ ColumnLayout {
         }
     }
 
-    // One dario account: name, plan, state, 5h and 7d meters, when its window rolls.
+    // One dario account on a single line: name, then the 5h and 7d meters, each
+    // with its use and when that window rolls, then the requests it served.
+    // Hover: the plan, alias, email and state in place of the name, and the
+    // exact reset times in place of the countdowns.
     component AccountRow: StyledRect {
         id: acc
 
         required property var modelData
         property real nameWidth: 150
-        readonly property real nameImplicitWidth: nameText.implicitWidth
+        // From the name alone, so the hover text does not shift every row's columns.
+        readonly property real nameImplicitWidth: nameMetrics.width
         readonly property bool parked: modelData.parked
         // dario has had no reply from this seat since it started, so it has no use to show.
         readonly property bool unread: !modelData.observed && !parked
-        // Each seat's last reply states one reset: the window it was measured against.
-        readonly property string resetIn: modelData.resetAt > 0 ? AiUsage.untilReset(modelData.resetAt / 1000) : ""
-        // The 7-day reset on its own (expiring-first fills seats in this order); empty once passed or never read.
-        readonly property string reset7dIn: modelData.reset7dAt > 0 ? AiUsage.untilReset(modelData.reset7dAt / 1000) : ""
+        // resetAt is the binding window's reset, named by the claim; the 7-day one also comes on its own.
+        readonly property string claim: modelData.claim ?? ""
+        readonly property real reset5hAt: claim.startsWith("five_hour") ? modelData.resetAt : 0
+        readonly property real reset7dAt: modelData.reset7dAt || (claim.startsWith("seven_day") ? modelData.resetAt : 0)
+        // Empty once passed or never read. The week rounds to one unit ("5d"), the 5h window does not.
+        readonly property string reset5hIn: reset5hAt > 0 ? AiUsage.untilReset(reset5hAt / 1000) : ""
+        readonly property string reset7dIn: reset7dAt > 0 ? AiUsage.untilResetRough(reset7dAt / 1000) : ""
 
         Layout.fillWidth: true
         color: Colours.tPalette.m3surfaceContainer
         radius: Tokens.rounding.medium
-        implicitHeight: accLayout.implicitHeight + Tokens.padding.medium * 2
+        implicitWidth: accLayout.implicitWidth + Tokens.padding.large * 2
+        implicitHeight: accLayout.implicitHeight + Tokens.padding.small * 2
 
         HoverHandler {
             id: accHover
+        }
+
+        TextMetrics {
+            id: nameMetrics
+
+            font: Tokens.font.title.small
+            text: acc.modelData.name
         }
 
         RowLayout {
@@ -348,107 +385,66 @@ ColumnLayout {
                 text: acc.parked ? "block" : acc.unread ? "hourglass_empty" : "account_circle"
                 fill: acc.unread ? 0 : 1
                 color: acc.parked ? Colours.palette.m3error : acc.unread ? Colours.palette.m3outline : Colours.palette.m3primary
-                fontStyle: Tokens.font.icon.large
+                fontStyle: Tokens.font.icon.medium
             }
 
-            ColumnLayout {
+            StyledText {
                 Layout.preferredWidth: acc.nameWidth
-                spacing: 0
-
-                StyledText {
-                    id: nameText
-
-                    Layout.fillWidth: true
-                    text: acc.modelData.name
-                    font: Tokens.font.title.small
-                    elide: Text.ElideRight
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    // Hover: dario's alias (when renamed) and the masked email.
-                    text: accHover.hovered ? [acc.modelData.name !== acc.modelData.alias ? acc.modelData.alias : "", acc.modelData.email].filter(Boolean).join(" · ") || acc.modelData.tier : [acc.modelData.tier, acc.parked ? acc.modelData.status : acc.unread ? Tr.tr("no reading yet") : ""].filter(Boolean).join(" · ")
-                    font: Tokens.font.body.small
-                    color: acc.parked ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
-                    elide: Text.ElideRight
-                }
+                text: accHover.hovered ? [acc.modelData.name !== acc.modelData.alias ? acc.modelData.alias : "", acc.modelData.email, acc.modelData.tier, acc.parked ? acc.modelData.status : acc.unread ? Tr.tr("no reading yet") : ""].filter(Boolean).join(" · ") : acc.modelData.name
+                font: accHover.hovered ? Tokens.font.body.small : Tokens.font.title.small
+                color: acc.parked ? Colours.palette.m3error : accHover.hovered ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3onSurface
+                elide: Text.ElideRight
             }
 
             Meter {
-                Layout.alignment: Qt.AlignTop
                 label: Tr.tr("5h")
                 value: acc.modelData.util5h
                 known: !acc.unread
+                reset: !acc.reset5hIn ? "" : accHover.hovered ? Qt.formatDateTime(new Date(acc.reset5hAt), "hh:mm") : Tr.tr("in %1").arg(acc.reset5hIn)
             }
 
             Meter {
-                Layout.alignment: Qt.AlignTop
                 label: Tr.tr("7d")
                 value: acc.modelData.util7d
                 known: !acc.unread
-                // Hover: the exact moment, like the countdown column.
-                caption: !acc.reset7dIn ? "" : accHover.hovered ? Qt.formatDateTime(new Date(acc.modelData.reset7dAt), "ddd d MMM hh:mm") : Tr.tr("resets in %1").arg(acc.reset7dIn)
+                reset: !acc.reset7dIn ? "" : accHover.hovered ? Qt.formatDateTime(new Date(acc.reset7dAt), "ddd hh:mm") : Tr.tr("in %1").arg(acc.reset7dIn)
             }
 
-            ColumnLayout {
-                Layout.preferredWidth: 90
-                spacing: 0
-
-                StyledText {
-                    Layout.alignment: Qt.AlignRight
-                    visible: AiUsage.settings.showCountdown
-                    text: !acc.resetIn ? "—" : accHover.hovered ? Qt.formatDateTime(new Date(acc.modelData.resetAt), "ddd hh:mm") : Tr.tr("in %1").arg(acc.resetIn)
-                    font: Tokens.font.body.medium
-                }
-
-                StyledText {
-                    Layout.alignment: Qt.AlignRight
-                    text: Tr.tr("%1 req").arg(acc.modelData.requests)
-                    font: Tokens.font.body.small
-                    color: Colours.palette.m3onSurfaceVariant
-                }
+            StyledText {
+                Layout.preferredWidth: Math.ceil(reqMetrics.width)
+                horizontalAlignment: Text.AlignRight
+                text: Tr.tr("%1 req").arg(acc.modelData.requests)
+                font: Tokens.font.body.small
+                color: Colours.palette.m3onSurfaceVariant
             }
         }
     }
 
-    // A thin horizontal meter with its label and percentage.
-    component Meter: ColumnLayout {
+    // A thin inline meter: label, track, percentage, and the window's countdown.
+    component Meter: RowLayout {
         id: meter
 
         required property string label
         required property real value
         // False for a seat dario has not measured: a dash and an empty track, not 0%.
         property bool known: true
-        // A small line under the track (the 7d meter's reset); hidden when empty.
-        property string caption: ""
+        // When this window rolls ("in 4h 3m", "in 5d", a time on hover); a dash when unknown.
+        property string reset: ""
         readonly property color accent: Math.round(value * 100) >= AiUsage.settings.warnThreshold ? Colours.palette.m3error : Colours.palette.m3primary
 
         Layout.fillWidth: true
-        spacing: Tokens.spacing.extraSmall
+        spacing: Tokens.spacing.small
 
-        RowLayout {
-            Layout.fillWidth: true
-
-            StyledText {
-                text: meter.label
-                font: Tokens.font.body.small
-                color: Colours.palette.m3onSurfaceVariant
-            }
-
-            Item {
-                Layout.fillWidth: true
-            }
-
-            StyledText {
-                text: meter.known ? Strings.percentOne(meter.value) : "—"
-                font: Tokens.font.body.small
-                color: meter.known ? meter.accent : Colours.palette.m3outline
-            }
+        StyledText {
+            text: meter.label
+            font: Tokens.font.body.small
+            color: Colours.palette.m3onSurfaceVariant
         }
 
         StyledRect {
             Layout.fillWidth: true
-            implicitWidth: 110
+            Layout.minimumWidth: 48
+            implicitWidth: 96
             implicitHeight: 6
             radius: Tokens.rounding.full
             color: Colours.palette.m3secondaryContainer
@@ -466,9 +462,17 @@ ColumnLayout {
         }
 
         StyledText {
-            Layout.fillWidth: true
-            visible: meter.caption !== ""
-            text: meter.caption
+            Layout.preferredWidth: Math.ceil(pctMetrics.width)
+            horizontalAlignment: Text.AlignRight
+            text: meter.known ? Strings.percentOne(meter.value) : "—"
+            font: Tokens.font.body.small
+            color: meter.known ? meter.accent : Colours.palette.m3outline
+        }
+
+        StyledText {
+            Layout.preferredWidth: Math.ceil(resetMetrics.width)
+            visible: AiUsage.settings.showCountdown
+            text: meter.reset || "—"
             font: Tokens.font.body.small
             color: Colours.palette.m3onSurfaceVariant
             elide: Text.ElideRight
