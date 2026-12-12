@@ -35,7 +35,7 @@ StyledRect {
 
             seenIds.add(item.id);
             return true;
-        }).concat(["vpn", "darkMode", "nightLight", "airplane"].filter(id => !seenIds.has(id) && (id !== "vpn" || GlobalConfig.utilities.vpn.selectedProvider.length > 0)).map(id => ({
+        }).concat(["vpn", "darkMode", "nightLight", "airplane", "mirror", "zoom"].filter(id => !seenIds.has(id) && (id !== "vpn" || GlobalConfig.utilities.vpn.selectedProvider.length > 0) && ((id !== "mirror" && id !== "zoom") || Displays.hasExternal)).map(id => ({
                 id,
                 enabled: true
             })));
@@ -47,6 +47,9 @@ StyledRect {
 
     radius: Tokens.rounding.large
     color: Colours.tPalette.m3surfaceContainer
+
+    onVisibleChanged: if (visible) Displays.refresh()
+    Component.onCompleted: Displays.refresh()
 
     ColumnLayout {
         id: layout
@@ -167,6 +170,25 @@ StyledRect {
                     }
                 }
                 DelegateChoice {
+                    roleValue: "mirror"
+                    delegate: Toggle {
+                        icon: "screen_share"
+                        checked: Displays.mirrored
+                        enabled: Displays.canMirror
+                        onClicked: Displays.toggleMirror()
+                    }
+                }
+                DelegateChoice {
+                    roleValue: "zoom"
+                    delegate: Toggle {
+                        icon: "zoom_in"
+                        checked: Displays.targetScale > 1.01
+                        enabled: Displays.canZoom
+                        stateText: `${+Displays.targetScale.toFixed(2)}x`
+                        onClicked: Displays.toggleZoom()
+                    }
+                }
+                DelegateChoice {
                     roleValue: "vpn"
                     delegate: Toggle {
                         icon: "vpn_lock"
@@ -193,7 +215,9 @@ StyledRect {
             dark_mode: [Tr.tr("Dark mode"), Tr.tr("Switch the whole desktop between light and dark")],
             light_mode: [Tr.tr("Dark mode"), Tr.tr("Switch the whole desktop between light and dark")],
             wb_incandescent: [Tr.tr("Night light"), Tr.tr("Warm the screen colour to ease eye strain at night")],
-            flight: [Tr.tr("Airplane mode"), Tr.tr("Turn Wi-Fi and Bluetooth off together, or back on")]
+            flight: [Tr.tr("Airplane mode"), Tr.tr("Turn Wi-Fi and Bluetooth off together, or back on")],
+            screen_share: [Tr.tr("Mirror displays"), Displays.mirrored ? Tr.tr("The laptop screen is shown on every display. Click to extend again") : Displays.internal ? Tr.tr("Show the laptop screen on the external display too, or extend back") : Tr.tr("Open the laptop lid to mirror its screen")],
+            zoom_in: [Tr.tr("Display zoom"), Displays.mirrored ? Tr.tr("Extend the displays first; a mirror copies the laptop screen") : Tr.tr("Make everything on %1 normal size (1x) or twice as big (2x). Remembered for this display").arg(Displays.targetLabel)]
         };
         return tips[icon] ?? [icon, ""];
     }
@@ -202,7 +226,8 @@ StyledRect {
         id: tgl
 
         readonly property var tipInfo: root.tipFor(icon)
-        readonly property string tipState: isToggle ? (checked ? Tr.tr("On") : Tr.tr("Off")) : ""
+        property string stateText
+        readonly property string tipState: stateText || (isToggle ? (checked ? Tr.tr("On") : Tr.tr("Off")) : "")
         property bool tipShown
 
         function placeTip(): void {

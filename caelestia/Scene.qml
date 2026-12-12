@@ -38,6 +38,9 @@ Scope {
 
     property var modelData
 
+    // Display memory: give a reconnected monitor its own resolution and scale back.
+    Component.onCompleted: Cae.Displays.start()
+
     // Only true fullscreen (Hyprland state 2 or 3) hides the frame. Wm's
     // workspace flag also counts maximized windows (Super+D), which would drop
     // the bar and borders and leave their reserved space empty.
