@@ -152,6 +152,10 @@ step "Installing the Caelestia bar style"
 python3 -I "$HERE/caelestia-bar.py" install
 hyprctl reload >/dev/null || warn "hyprctl reload failed; log out and back in to load the keybinds"
 
+# --- 7. KAMAL wordmark on the boot splash and the shell-reload cover ---------
+step "Installing the KAMAL wordmark (boot splash and shell reload)"
+"$HERE/wordmark/install.sh" || warn "wordmark install failed; re-run wordmark/install.sh"
+
 step "Done"
 cat <<'EOF'
   SUPER + G              notification sidebar
@@ -160,4 +164,5 @@ cat <<'EOF'
 Re-run ./install.sh after every Ryoku update: its user_edits forks are snapshots
 of Ryoku files and go stale (bar falls back, or shell keybinds stop working).
 Blurry Slack / Wispr Flow tray icons? Run fixes/tray-icons/apply.sh (asks first).
+Back to the RYOKU wordmark: wordmark/install.sh --uninstall
 EOF
