@@ -14,6 +14,9 @@ OUT       default ~/Pictures/ryoemblems/kamal.png
           keep: the photo's background, dimmed to half (default)
           dissolve: the same, its edges breaking up into the dither
           cut: the person alone, shoulders fading out at the bottom
+--radius F, --corner-power P
+          round the corners: radius as a fraction of the side, shape as
+          Hyprland's rounding_power
 --tint HEX  no pixels: black and white with HEX in the mid-tones
 --photo   skip the grey and the pixels: the crop in its own colours
 
@@ -36,7 +39,8 @@ BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])
 DIM = 0.5                        # background brightness when it is kept
 BLACK, WHITE = np.array([8, 6, 6.]), np.array([252, 250, 250.])
 MID_GREY = np.array([140, 140, 140.])
-TINT = 0.45                      # how much of the mid-tones the tint takes
+TINT = 0.85                      # how much of the mid-tones the tint takes
+TINT_HI = 0.18                   # ... and of the highlights
 INK, PAPER = 34, 254             # darkest/lightest grey; the floor keeps a black
                                  # shirt visible against a dark terminal
 
@@ -98,8 +102,11 @@ def hex_rgb(h):
 def tinted(gray, tint):
     """Black and white, with the tint washing only the mid-tones."""
     g = np.asarray(gray, float) / 255
-    mid = MID_GREY * (1 - TINT) + hex_rgb(tint) * 0.75 * TINT
-    stops = [(0, BLACK), (0.5, mid), (1, WHITE)]
+    t = hex_rgb(tint)
+    mid = MID_GREY * (1 - TINT) + t * 0.75 * TINT
+    low = BLACK * 0.5 + mid * 0.5 * 0.7          # tinted shadows, still dark
+    high = WHITE * (1 - TINT_HI) + t * TINT_HI
+    stops = [(0, BLACK), (0.25, low), (0.5, mid), (1, high)]
     xs = [x for x, _ in stops]
     rgb = np.stack([np.interp(g, xs, [c[ch] for _, c in stops]) for ch in range(3)], -1)
     return Image.fromarray(rgb.astype(np.uint8)).convert("RGBA")
@@ -115,6 +122,23 @@ def smooth_alpha(alpha, background):
     else:
         a = np.full((WORK, WORK), 255.0)
     return Image.fromarray(a.astype(np.uint8))
+
+
+def round_corners(im, radius, power):
+    """Cut the corners like Hyprland's: a superellipse of `power` (2 is a circle)."""
+    if radius <= 0:
+        return im
+    side, ss = im.size[0], 4                   # supersampled for a smooth edge
+    n = side * ss
+    r = radius * ss
+    c = (np.arange(n) + 0.5)
+    d = np.maximum(np.maximum(r - c, c - (n - r)), 0) / r      # 0 off the corners
+    inside = (d[None, :] ** power + d[:, None] ** power) <= 1
+    mask = Image.fromarray((inside * 255).astype(np.uint8)).resize((side, side), Image.BOX)
+    a = np.asarray(im.getchannel("A"), float) * np.asarray(mask, float) / 255
+    im = im.copy()
+    im.putalpha(Image.fromarray(a.astype(np.uint8)))
+    return im
 
 
 def portrait(model, src, n, tones, head, background="cut", photo=False, tint=None):
@@ -166,6 +190,12 @@ def main():
     ap.add_argument("--background", choices=["cut", "dissolve", "keep"], default="keep",
                     help="keep the background, dimmed, as a square (default), "
                          "with dithered edges, or cut the person out")
+    ap.add_argument("--radius", type=float, default=0,
+                    help="corner radius as a fraction of the side (install.sh "
+                         "matches the window rounding)")
+    ap.add_argument("--corner-power", type=float, default=2,
+                    help="corner shape: 2 is a circular arc, higher is squarer "
+                         "(Hyprland's decoration:rounding_power)")
     ap.add_argument("--tint", metavar="HEX",
                     help="smooth black and white, mid-tones washed with this colour "
                          "(install.sh passes the theme's primary)")
@@ -175,8 +205,9 @@ def main():
     out = Path(os.path.expanduser(a.out))
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".tmp.png")
-    portrait(a.model, os.path.expanduser(a.src), a.pixels, a.tones, a.head,
-             a.background, a.photo, a.tint).save(tmp)
+    im = portrait(a.model, os.path.expanduser(a.src), a.pixels, a.tones, a.head,
+                  a.background, a.photo, a.tint)
+    round_corners(im, a.radius * im.size[0], a.corner_power).save(tmp)
     os.replace(tmp, out)
     print(out)
 

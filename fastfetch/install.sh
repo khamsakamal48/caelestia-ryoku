@@ -101,6 +101,7 @@ fi
 
 install -Dm755 "$HERE/refresh.sh" "$LIB/refresh.sh"
 install -Dm644 "$HERE/portrait.py" "$LIB/portrait.py"
+install -Dm644 "$HERE/corners.py" "$LIB/corners.py"
 printf 'FACE=%q\nOUT=%q\nSTYLE=%q\nBACKGROUND=%q\n' \
     "$FACE" "$OUT" "${STYLE:-tint}" "${BACKGROUND:-keep}" > "$LIB/options.env"
 "$LIB/refresh.sh"

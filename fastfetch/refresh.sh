@@ -14,6 +14,11 @@ FACE=$HOME/.face STYLE=tint BACKGROUND=keep OUT=
 [[ -n $OUT && -f $FACE ]] || exit 0
 
 args=(--background "$BACKGROUND")
+# Round the corners like the windows (corners.py does the cell arithmetic).
+cols=$(ryoku-hub fastfetch get 2>/dev/null \
+    | python3 -Ic 'import json,sys; print(json.load(sys.stdin)["logo"]["width"])' 2>/dev/null) || cols=40
+read -ra corner_args <<< "$("$CACHE/portrait-venv/bin/python" -I "$HERE/corners.py" "$cols" 2>/dev/null || true)"
+args+=("${corner_args[@]}")
 case $STYLE in
     tint)
         # kitty stays on the dark palette (fixes/kitty), so take the dark primary.
