@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Use the account picture (~/.face) as the Fastfetch emblem: you, cut out of
-# the background and drawn as dithered grey pixels (fastfetch/portrait.py).
+# Use the account picture (~/.face) as the Fastfetch emblem, drawn as dithered
+# grey pixels with the background dimmed (fastfetch/portrait.py).
 # The image is generated here and never committed, so a new account picture is
 # picked up on the next run. Safe to re-run; run as your normal user.
 #
 #   fastfetch/install.sh              install / update
 #   fastfetch/install.sh --uninstall  back to Ryoku's emblem
-#   BACKGROUND=keep|dissolve fastfetch/install.sh
-#                                     keep the photo's background (dimmed),
-#                                     as a square or with dithered edges
+#   BACKGROUND=cut|dissolve fastfetch/install.sh
+#                                     cut you out of the background, or keep it
+#                                     with dithered edges (default: keep it,
+#                                     dimmed, as a square)
 #
-# The cut-out uses MODNet (Apache-2.0), a 25 MB portrait-matting model, run by
+# The dimming and cut-out use MODNet (Apache-2.0), a 25 MB portrait-matting model, run by
 # onnxruntime from a private venv. Both live in ~/.cache/caelestia-ryoku, so
 # nothing is installed system-wide.
 # The PNG lands in <Pictures>/ryoemblems, the folder Ryoku Hub > Fastfetch lists
@@ -92,7 +93,7 @@ if ! echo "$MODEL_SHA  $MODEL" | sha256sum -c --status 2>/dev/null; then
 fi
 
 "$VENV/bin/python" -I "$HERE/portrait.py" "$MODEL" "$FACE" "$OUT" \
-    --background "${BACKGROUND:-cut}" >/dev/null
+    --background "${BACKGROUND:-keep}" >/dev/null
 # A size you picked in the Hub is kept; Ryoku's default 28x14 is too small
 # for a face, so that one is bumped.
 if [[ $(current_source) == "$SRC" && $(current_size) != "28 14" ]]; then

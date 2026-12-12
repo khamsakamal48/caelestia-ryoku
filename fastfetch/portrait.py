@@ -2,18 +2,22 @@
 """Turn the account picture into a pixel-art Fastfetch emblem.
 
     portrait.py MODEL [SRC] [OUT] [--pixels N] [--tones N] [--head F]
+                [--background keep|dissolve|cut]
 
 MODEL     MODNet portrait-matting ONNX model (fastfetch/install.sh fetches it)
 SRC       the picture, default ~/.face (the account picture)
 OUT       default ~/Pictures/ryoemblems/kamal.png
---pixels  pixel grid across the emblem (96)
+--pixels  pixel grid across the emblem (128)
 --tones   grey levels (8)
 --head    crop width as a multiple of the head's width (1.75)
+--background
+          keep: the photo's background, dimmed to half (default)
+          dissolve: the same, its edges breaking up into the dither
+          cut: the person alone, shoulders fading out at the bottom
 
-The person is cut out of the background with MODNet, cropped to head and
-shoulders, turned to grey, then pixelated to a PIXELS x PIXELS grid with a few
-grey tones and a 4x4 Bayer dither, the same dither the edges and the fade at the
-shoulders use. Nothing frames it: the pixels sit straight on the terminal.
+MODNet finds the person, which sets the head-and-shoulders crop and dims the
+background (or cuts it away). The picture is turned to grey, then pixelated to a
+PIXELS x PIXELS grid with a few grey tones and a 4x4 Bayer dither.
 Needs Pillow, NumPy and onnxruntime.
 """
 import argparse
@@ -114,12 +118,12 @@ def main():
     ap.add_argument("model")
     ap.add_argument("src", nargs="?", default="~/.face")
     ap.add_argument("out", nargs="?", default="~/Pictures/ryoemblems/kamal.png")
-    ap.add_argument("--pixels", type=int, default=96)
+    ap.add_argument("--pixels", type=int, default=128)
     ap.add_argument("--tones", type=int, default=8)
     ap.add_argument("--head", type=float, default=1.75)
-    ap.add_argument("--background", choices=["cut", "dissolve", "keep"], default="cut",
-                    help="cut the person out (default), keep the background with "
-                         "dithered edges, or keep it as a hard-edged square")
+    ap.add_argument("--background", choices=["cut", "dissolve", "keep"], default="keep",
+                    help="keep the background, dimmed, as a square (default), "
+                         "with dithered edges, or cut the person out")
     a = ap.parse_args()
     out = Path(os.path.expanduser(a.out))
     out.parent.mkdir(parents=True, exist_ok=True)
