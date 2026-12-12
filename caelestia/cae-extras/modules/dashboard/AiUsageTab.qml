@@ -75,7 +75,9 @@ ColumnLayout {
         }
     }
 
+    // The cards span the tab's width (set by the account rows below); the 7-day chart takes the extra.
     RowLayout {
+        Layout.fillWidth: true
         spacing: Tokens.spacing.medium
 
         LimitCard {
@@ -101,6 +103,8 @@ ColumnLayout {
             readonly property real maxTokens: Math.max(1, ...root.days.map(d => d.tokens || 0))
 
             visible: AiUsage.settings.showDaily
+            Layout.fillWidth: true
+            Layout.horizontalStretchFactor: 2
             Layout.fillHeight: true
             color: Colours.tPalette.m3surfaceContainer
             radius: Tokens.rounding.medium
@@ -110,7 +114,11 @@ ColumnLayout {
             ColumnLayout {
                 id: dailyLayout
 
-                anchors.centerIn: parent
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.leftMargin: Tokens.padding.extraLargeIncreased
+                anchors.rightMargin: Tokens.padding.extraLargeIncreased
                 spacing: Tokens.spacing.small
 
                 StyledText {
@@ -127,7 +135,9 @@ ColumnLayout {
                     color: Colours.palette.m3onSurfaceVariant
                 }
 
+                // The days spread across the card, each bar centred in its share.
                 RowLayout {
+                    Layout.fillWidth: true
                     Layout.topMargin: Tokens.spacing.small
                     spacing: Tokens.spacing.small
 
@@ -141,15 +151,20 @@ ColumnLayout {
                             required property int index
                             readonly property bool highlighted: daily.hovered === index || (daily.hovered < 0 && index === root.days.length - 1)
 
+                            Layout.fillWidth: true
                             spacing: Tokens.spacing.extraSmall
 
+                            // Fills the day's share (a layout grows no wider than its children
+                            // allow); the bar sits centred in it, wider when there is room.
                             Item {
+                                Layout.fillWidth: true
                                 implicitWidth: 22
                                 implicitHeight: 110
 
                                 StyledRect {
                                     anchors.bottom: parent.bottom
-                                    width: parent.width
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: Math.min(parent.width, 36)
                                     height: Math.max(4, parent.height * (dayCol.modelData.tokens || 0) / daily.maxTokens)
                                     radius: Tokens.rounding.small
                                     color: dayCol.highlighted ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
@@ -243,14 +258,13 @@ ColumnLayout {
     ColumnLayout {
         id: accountList
 
-        // Wide enough for the longest name shown (within reason), the same in every
-        // row so the meters line up; the meters give up the room, and the panel
-        // only widens when they cannot.
+        // Wide enough for the longest name in full, the same in every row so the
+        // meters line up; the panel widens to fit. Only a name past 480px elides.
         readonly property real nameWidth: {
             let w = 0;
             for (let i = 0; i < children.length; i++)
                 w = Math.max(w, children[i].nameImplicitWidth ?? 0);
-            return Math.ceil(Math.min(300, Math.max(120, w)));
+            return Math.ceil(Math.min(480, Math.max(120, w)));
         }
 
         visible: AiUsage.useDario && AiUsage.settings.showAccounts && AiUsage.accounts.length > 0
@@ -344,7 +358,7 @@ ColumnLayout {
         required property var modelData
         property real nameWidth: 150
         // From the name alone, so the hover text does not shift every row's columns.
-        readonly property real nameImplicitWidth: nameMetrics.width
+        readonly property real nameImplicitWidth: nameMeasure.implicitWidth
         readonly property bool parked: modelData.parked
         // dario has had no reply from this seat since it started, so it has no use to show.
         readonly property bool unread: !modelData.observed && !parked
@@ -366,11 +380,14 @@ ColumnLayout {
             id: accHover
         }
 
-        TextMetrics {
-            id: nameMetrics
+        // A hidden copy of the name, measured by the same (native) renderer as the
+        // label; TextMetrics comes up a few pixels short and the name elides.
+        StyledText {
+            id: nameMeasure
 
-            font: Tokens.font.title.small
+            visible: false
             text: acc.modelData.name
+            font: Tokens.font.title.small
         }
 
         RowLayout {
@@ -490,6 +507,8 @@ ColumnLayout {
         required property int resetTs
         readonly property color accent: Math.round(value * 100) >= AiUsage.settings.warnThreshold ? Colours.palette.m3error : Colours.palette.m3primary
 
+        Layout.fillWidth: true
+        Layout.horizontalStretchFactor: 1
         Layout.fillHeight: true
         color: Colours.tPalette.m3surfaceContainer
         radius: Tokens.rounding.medium

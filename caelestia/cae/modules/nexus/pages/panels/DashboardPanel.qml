@@ -203,9 +203,9 @@ PageBase {
         SelectRow {
             visible: AiUsage.useDario && AiUsage.settings.showAccounts
             label: Tr.tr("Sort accounts")
-            subtext: AiUsage.settings.accountSort === "headroom" ? Tr.tr("Most room left first, by the higher of 5-hour and weekly use") : Tr.tr("A to Z by the name shown")
-            menuItems: [nameSort, headroomSort]
-            active: AiUsage.settings.accountSort === "headroom" ? headroomSort : nameSort
+            subtext: AiUsage.settings.accountSort === "headroom" ? Tr.tr("Most room left first, by the higher of 5-hour and weekly use") : AiUsage.settings.accountSort === "requests" ? Tr.tr("Most requests first: the account in use now leads") : Tr.tr("A to Z by the name shown")
+            menuItems: [nameSort, headroomSort, requestsSort]
+            active: AiUsage.settings.accountSort === "headroom" ? headroomSort : AiUsage.settings.accountSort === "requests" ? requestsSort : nameSort
             onSelected: item => AiUsage.settings.accountSort = item.value
 
             MenuItem {
@@ -222,6 +222,14 @@ PageBase {
                 text: Tr.tr("Most headroom")
                 icon: "battery_full"
                 value: "headroom"
+            }
+
+            MenuItem {
+                id: requestsSort
+
+                text: Tr.tr("Most requests")
+                icon: "trending_up"
+                value: "requests"
             }
         }
 

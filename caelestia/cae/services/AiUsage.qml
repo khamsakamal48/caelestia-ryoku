@@ -52,7 +52,8 @@ Singleton {
     // One seat per row, in settings.accountSort order: "name", A to Z by the name
     // shown (the user's, else the alias), or "headroom", the most room first as
     // dario reckons it (1 - the higher of 5h and 7d use), then seats with no
-    // reading yet, then parked ones:
+    // reading yet, then parked ones, or "requests", the most requests served
+    // since dario started first (the seat in use now), ties A to Z:
     // { alias, name, email, tier, status, action, claim, observed, parked, util5h, util7d, headroom, resetAt (ms), reset7dAt (ms), requests, ageMs }.
     // dario learns a seat's use only from the rate-limit headers of a reply that
     // seat served, so one that has served nothing since dario started reads
@@ -78,6 +79,8 @@ Singleton {
                 requests: a.requestCount ?? 0,
                 ageMs: a.utilAgeMs
             })).sort((x, y) => {
+            if (settingsAdapter.accountSort === "requests" && x.requests !== y.requests)
+                return y.requests - x.requests;
             if (settingsAdapter.accountSort === "headroom") {
                 const rank = a => a.parked ? 2 : a.observed ? 0 : 1;
                 if (rank(x) !== rank(y))
@@ -389,7 +392,7 @@ Singleton {
             property int darioInterval: 60
             // Display names for dario accounts, keyed by dario's alias: { "login": "Ops" }.
             property var darioNames: ({})
-            // Order of the dashboard's account rows: "name" (A to Z) or "headroom" (most room first).
+            // Order of the dashboard's account rows: "name" (A to Z), "headroom" (most room first) or "requests" (most served first).
             property string accountSort: "name"
             // Tab sections only shown for dario.
             property bool showPoolStats: true
