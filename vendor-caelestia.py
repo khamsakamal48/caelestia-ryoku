@@ -26,7 +26,7 @@ ADAPTERS = HERE / "caelestia" / "cae-adapters"
 EXTRAS = HERE / "caelestia" / "cae-extras"
 MODULES = ["modules/dashboard", "modules/bar", "modules/windowinfo", "modules/session",
            "modules/launcher", "modules/nexus", "modules/sidebar", "modules/osd", "modules/utilities"]
-ADAPTED = {"Colours", "Players", "Weather", "Notifs", "Recorder"}
+ADAPTED = {"Colours", "Players", "Weather", "Notifs", "Recorder", "IdleInhibitor"}
 # Reached only through code we leave out; nothing shown needs them.
 SKIP = {"Wallpapers"}
 # Wallpaper / colour-scheme pickers, which drive Caelestia's CLI; Ryoku owns these.
