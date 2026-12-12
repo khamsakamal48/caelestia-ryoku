@@ -114,22 +114,38 @@ ColumnLayout {
             ColumnLayout {
                 id: dailyLayout
 
+                // From the top, like the limit cards, so the three titles share a line.
+                anchors.top: parent.top
+                anchors.topMargin: Tokens.padding.large
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
                 anchors.leftMargin: Tokens.padding.extraLargeIncreased
                 anchors.rightMargin: Tokens.padding.extraLargeIncreased
                 spacing: Tokens.spacing.small
 
-                StyledText {
-                    text: Tr.tr("Last 7 days (UTC)")
-                    font: Tokens.font.title.medium
+                // Icon and title centred, as on the limit cards beside it.
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: Tokens.spacing.small
+
+                    MaterialIcon {
+                        text: "bar_chart"
+                        fill: 1
+                        color: Colours.palette.m3primary
+                        fontStyle: Tokens.font.icon.builders.medium.weight(Font.DemiBold).build()
+                    }
+
+                    StyledText {
+                        text: Tr.tr("Last 7 days (UTC)")
+                        font: Tokens.font.title.medium
+                    }
                 }
 
                 // Hovering a day swaps the week total for that day's detail.
                 StyledText {
                     readonly property var day: root.days[daily.hovered]
 
+                    Layout.alignment: Qt.AlignHCenter
                     text: day ? `${Qt.formatDate(new Date(`${day.date}T12:00:00`), "ddd d MMM")} · ${Tr.tr("%1 tokens").arg(AiUsage.formatTokens(day.tokens || 0))}` : Tr.tr("%1 tokens this week").arg(AiUsage.formatTokens(root.weekTokens))
                     font: Tokens.font.body.small
                     color: Colours.palette.m3onSurfaceVariant
@@ -177,7 +193,7 @@ ColumnLayout {
 
                             StyledText {
                                 Layout.alignment: Qt.AlignHCenter
-                                text: Qt.formatDate(new Date(`${dayCol.modelData.date}T12:00:00`), "ddd").slice(0, 2)
+                                text: Qt.formatDate(new Date(`${dayCol.modelData.date}T12:00:00`), "ddd")
                                 font: Tokens.font.body.small
                                 color: dayCol.highlighted ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
                             }
@@ -522,7 +538,10 @@ ColumnLayout {
         ColumnLayout {
             id: cardLayout
 
-            anchors.centerIn: parent
+            // From the top, so its title lines up with the 7-day chart's beside it.
+            anchors.top: parent.top
+            anchors.topMargin: Tokens.padding.large
+            anchors.horizontalCenter: parent.horizontalCenter
             spacing: Tokens.spacing.extraSmall
 
             RowLayout {
