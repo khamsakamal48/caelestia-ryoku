@@ -66,14 +66,30 @@ print(json.dumps(m))' "$@")
     ryoku-hub fastfetch save "$model" >/dev/null
 }
 
-# Long readout lines cut off at the window edge instead of wrapping to column
-# 0, under the emblem, in narrow windows. $1 is true to set it, false to drop it.
-set_nowrap() {
+# Keep the readout clear of the emblem in narrow windows. With the emblem the
+# values start at column 57, and a half-screen kitty is ~97 columns. Fastfetch
+# prints while the window is still full width; when Hyprland then halves it,
+# kitty re-wraps any longer line onto the next row, under the emblem (kitty
+# re-wraps on resize whatever DECAWM said). So the long values are shortened to
+# end by column ~92: CPU and GPU print just their names, PKGS a short count.
+# disableLinewrap cuts lines at the edge in windows narrower than that.
+# $1 is true to set all this, false to drop it.
+set_readout() {
     local model
     model=$(ryoku-hub fastfetch get | python3 -Ic '
 import json, sys
 m = json.load(sys.stdin)
-if sys.argv[1] == "true":
+on = sys.argv[1] == "true"
+fmt = {"cpu": "{name}", "gpu": "{name}",
+       "packages": "{pacman} pacman · {flatpak-all} flatpak · {appimage} appimage"}
+for r in m["rows"]:
+    mod = r.get("module") if r.get("kind") == "module" else None
+    if mod in fmt:
+        if on:
+            r["raw"]["format"] = fmt[mod]
+        elif r["raw"].get("format") == fmt[mod]:
+            del r["raw"]["format"]
+if on:
     m["display"]["disableLinewrap"] = True
 else:
     m["display"].pop("disableLinewrap", None)
@@ -85,7 +101,7 @@ if [[ ${1:-} == --uninstall ]]; then
     if [[ $(current_source) == "$SRC" ]]; then
         set_source "$RYOKU_EMBLEM" 28 14 5   # Ryoku's default layout
     fi
-    set_nowrap false
+    set_readout false
     systemctl --user disable --now kamal-emblem.path 2>/dev/null || true
     rm -f "$UNITS/kamal-emblem.path" "$UNITS/kamal-emblem.service"
     systemctl --user daemon-reload
@@ -134,4 +150,4 @@ else
     set_source "$SRC" "$WIDTH" "$HEIGHT" "$PAD_TOP"
     echo "Fastfetch emblem set to your portrait (shows on the next fastfetch)"
 fi
-set_nowrap true
+set_readout true
