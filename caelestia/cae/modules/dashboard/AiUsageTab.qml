@@ -324,6 +324,8 @@ ColumnLayout {
         readonly property bool unread: !modelData.observed && !parked
         // Each seat's last reply states one reset: the window it was measured against.
         readonly property string resetIn: modelData.resetAt > 0 ? AiUsage.untilReset(modelData.resetAt / 1000) : ""
+        // The 7-day reset on its own (expiring-first fills seats in this order); empty once passed or never read.
+        readonly property string reset7dIn: modelData.reset7dAt > 0 ? AiUsage.untilReset(modelData.reset7dAt / 1000) : ""
 
         Layout.fillWidth: true
         color: Colours.tPalette.m3surfaceContainer
@@ -373,15 +375,19 @@ ColumnLayout {
             }
 
             Meter {
+                Layout.alignment: Qt.AlignTop
                 label: Tr.tr("5h")
                 value: acc.modelData.util5h
                 known: !acc.unread
             }
 
             Meter {
+                Layout.alignment: Qt.AlignTop
                 label: Tr.tr("7d")
                 value: acc.modelData.util7d
                 known: !acc.unread
+                // Hover: the exact moment, like the countdown column.
+                caption: !acc.reset7dIn ? "" : accHover.hovered ? Qt.formatDateTime(new Date(acc.modelData.reset7dAt), "ddd d MMM hh:mm") : Tr.tr("resets in %1").arg(acc.reset7dIn)
             }
 
             ColumnLayout {
@@ -413,6 +419,8 @@ ColumnLayout {
         required property real value
         // False for a seat dario has not measured: a dash and an empty track, not 0%.
         property bool known: true
+        // A small line under the track (the 7d meter's reset); hidden when empty.
+        property string caption: ""
         readonly property color accent: Math.round(value * 100) >= AiUsage.settings.warnThreshold ? Colours.palette.m3error : Colours.palette.m3primary
 
         Layout.fillWidth: true
@@ -455,6 +463,15 @@ ColumnLayout {
                     Anim {}
                 }
             }
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            visible: meter.caption !== ""
+            text: meter.caption
+            font: Tokens.font.body.small
+            color: Colours.palette.m3onSurfaceVariant
+            elide: Text.ElideRight
         }
     }
 

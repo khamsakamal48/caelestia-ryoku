@@ -53,7 +53,7 @@ Singleton {
     // shown (the user's, else the alias), or "headroom", the most room first as
     // dario reckons it (1 - the higher of 5h and 7d use), then seats with no
     // reading yet, then parked ones:
-    // { alias, name, email, tier, status, action, claim, observed, parked, util5h, util7d, headroom, resetAt (ms), requests, ageMs }.
+    // { alias, name, email, tier, status, action, claim, observed, parked, util5h, util7d, headroom, resetAt (ms), reset7dAt (ms), requests, ageMs }.
     // dario learns a seat's use only from the rate-limit headers of a reply that
     // seat served, so one that has served nothing since dario started reads
     // status "unknown" with no lastObservedAt: not blocked, just unmeasured.
@@ -72,6 +72,9 @@ Singleton {
                 // Off the pool until a window rolls or a re-login: dario's own next step says so.
                 parked: a.status === "rejected" || a.status === "auth-cooldown" || (a.action ?? "none") !== "none",
                 resetAt: a.resetAt ?? 0,
+                // The seat's 7-day reset (ms), kept apart from resetAt, which is only the
+                // binding window's; expiring-first orders seats by this one. 0 when unknown.
+                reset7dAt: a.reset7dAt ?? 0,
                 requests: a.requestCount ?? 0,
                 ageMs: a.utilAgeMs
             })).sort((x, y) => {
