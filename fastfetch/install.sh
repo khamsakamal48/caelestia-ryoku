@@ -12,6 +12,12 @@
 #                                     grey pixels, or the photo's own colours
 #   BACKGROUND=keep|dissolve|cut      keep the background, dimmed (default),
 #                                     fade its edges, or cut you out of it
+#   BLOCKS=144                        light pixelation, blocks across (0: smooth)
+#   ANIMATE=1|0                       a light sweep every ~8 s (default), or still
+#
+# The animation is played by renderer.sh, hooked in with Ryoku's renderer line
+# in the Fastfetch config. While it is set, Ryoku Hub > Fastfetch locks the
+# readout rows (emblem and colours stay editable); ANIMATE=0 removes the hook.
 #
 # The dimming and cut-out use MODNet (Apache-2.0), a 25 MB portrait-matting model, run by
 # onnxruntime from a private venv. Both live in ~/.cache/caelestia-ryoku, so
@@ -32,6 +38,10 @@ PAD_TOP=2             # blank lines above it; Ryoku's 5 sits the face too low
 
 LIB=$HOME/.local/share/caelestia-ryoku/fastfetch
 UNITS=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
+FF_CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/config.jsonc
+RENDERER_ID=caelestia-ryoku/emblem
+RENDERER=$HOME/.local/share/ryoku/fastfetch/$RENDERER_ID
+RENDERER_LINE="// ryoku:renderer $RENDERER_ID"
 CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-ryoku
 VENV=$CACHE/portrait-venv
 ORT_VERSION=1.32.0
@@ -40,6 +50,23 @@ MODEL_URL=https://huggingface.co/Xenova/modnet/resolve/fa2fa546052fba4c08921230a
 MODEL_SHA=07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9
 
 warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
+
+# Ryoku's ryoku-fastfetch execs a renderer named by a `// ryoku:renderer` line
+# in the config. Add ours (on top) or remove it; another renderer is left alone.
+set_renderer() {
+    if [[ $1 == true ]]; then
+        install -Dm755 "$HERE/renderer.sh" "$RENDERER"
+        if ! grep -q '^//[[:space:]]*ryoku:renderer' "$FF_CONFIG"; then
+            sed -i "1i $RENDERER_LINE" "$FF_CONFIG"
+        elif ! grep -qxF "$RENDERER_LINE" "$FF_CONFIG"; then
+            warn "another Fastfetch renderer is set; the emblem stays still"
+        fi
+    else
+        sed -i "\#^$RENDERER_LINE\$#d" "$FF_CONFIG" 2>/dev/null || true
+        rm -f "$RENDERER"
+        rmdir "$(dirname "$RENDERER")" 2>/dev/null || true
+    fi
+}
 
 current_source() {
     ryoku-hub fastfetch get | python3 -Ic 'import json,sys; print(json.load(sys.stdin)["logo"]["source"])'
@@ -106,6 +133,7 @@ if [[ ${1:-} == --uninstall ]]; then
     rm -f "$UNITS/kamal-emblem.path" "$UNITS/kamal-emblem.service"
     systemctl --user daemon-reload
     rm -f "$OUT"
+    set_renderer false
     rm -rf "$VENV" "$MODEL" "$LIB"
     echo "removed: Fastfetch shows Ryoku's emblem again"
     exit 0
@@ -134,8 +162,8 @@ fi
 install -Dm755 "$HERE/refresh.sh" "$LIB/refresh.sh"
 install -Dm644 "$HERE/portrait.py" "$LIB/portrait.py"
 install -Dm644 "$HERE/corners.py" "$LIB/corners.py"
-printf 'FACE=%q\nOUT=%q\nSTYLE=%q\nBACKGROUND=%q\n' \
-    "$FACE" "$OUT" "${STYLE:-tint}" "${BACKGROUND:-keep}" > "$LIB/options.env"
+printf 'FACE=%q\nOUT=%q\nSTYLE=%q\nBACKGROUND=%q\nBLOCKS=%q\nANIMATE=%q\n' \
+    "$FACE" "$OUT" "${STYLE:-tint}" "${BACKGROUND:-keep}" "${BLOCKS:-144}" "${ANIMATE:-1}" > "$LIB/options.env"
 install -Dm644 "$HERE/kamal-emblem.path" "$UNITS/kamal-emblem.path"
 install -Dm644 "$HERE/kamal-emblem.service" "$UNITS/kamal-emblem.service"
 systemctl --user daemon-reload
@@ -154,3 +182,4 @@ fi
 set_readout true
 # Built after the size is settled: the corner radius depends on the width.
 "$LIB/refresh.sh"
+if [[ ${ANIMATE:-1} == 1 ]]; then set_renderer true; else set_renderer false; fi

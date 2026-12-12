@@ -179,6 +179,44 @@ def portrait(model, src, n, tones, head, background="cut", photo=False, tint=Non
     return small.resize((n * (WORK // n),) * 2, Image.NEAREST)
 
 
+def blocky(im, n):
+    """A light pixelation for the smooth styles: n blocks across, no dither."""
+    if n <= 0:
+        return im
+    side = im.size[0]
+    return im.resize((n, n), Image.BOX).resize((side, side), Image.NEAREST)
+
+
+SWEEP_FRAMES, SWEEP_MS, HOLD_MS = 28, 45, 7000
+ANIM_SIDE = 576
+SWEEP_GAIN = 0.32            # how much the band lifts toward white
+SWEEP_WIDTH = 0.22           # band width, as a fraction of the diagonal
+
+
+def sweep(im):
+    """Frames of a soft light band crossing the image diagonally, then a hold.
+
+    The same idea as the KAMAL reload cover's sweep: the band moves from the
+    top left to the bottom right in about 1.3 s, then the still portrait holds
+    for HOLD_MS before the loop repeats.
+    """
+    rgb = np.asarray(im, float)
+    side = im.size[0]
+    yy, xx = np.mgrid[0:side, 0:side] / side
+    diag = (xx + yy * 0.6) / 1.6             # 0 at the top left, 1 at the bottom right
+    frames, durations = [], []
+    for k in range(SWEEP_FRAMES):
+        centre = -SWEEP_WIDTH + (1 + 2 * SWEEP_WIDTH) * k / (SWEEP_FRAMES - 1)
+        band = np.clip(1 - np.abs(diag - centre) / SWEEP_WIDTH, 0, 1) ** 2 * SWEEP_GAIN
+        f = rgb.copy()
+        f[..., :3] += (255 - f[..., :3]) * band[..., None]
+        frames.append(Image.fromarray(f.astype(np.uint8), "RGBA"))
+        durations.append(SWEEP_MS)
+    frames.append(im)                         # the still frame, held
+    durations.append(HOLD_MS)
+    return frames, durations
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("model")
@@ -201,16 +239,34 @@ def main():
                          "(install.sh passes the theme's primary)")
     ap.add_argument("--photo", action="store_true",
                     help="the cropped picture in full colour: no grey, no pixels, no dimming")
+    ap.add_argument("--blocks", type=int, default=0,
+                    help="lightly pixelate --tint/--photo to this many blocks across "
+                         "(0: smooth)")
+    ap.add_argument("--animate", metavar="PATH",
+                    help="also write an animated PNG to PATH: a light sweep, "
+                         "then a long hold (fastfetch/renderer.sh plays it)")
     a = ap.parse_args()
-    out = Path(os.path.expanduser(a.out))
-    out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_suffix(".tmp.png")
     im = portrait(a.model, os.path.expanduser(a.src), a.pixels, a.tones, a.head,
                   a.background, a.photo, a.tint)
-    round_corners(im, a.radius * im.size[0], a.corner_power).save(tmp)
-    os.replace(tmp, out)
-    print(out)
+    finish = lambda f: round_corners(blocky(f, a.blocks) if (a.tint or a.photo) else f,
+                                     a.radius * f.size[0], a.corner_power)
+    save(finish(im), a.out)
+    if a.animate:
+        # Kitty draws it ~300 px wide; 576 px (4 px per block at 144) keeps the
+        # file small enough to send on every terminal open.
+        frames, durations = sweep(im.resize((ANIM_SIDE, ANIM_SIDE), Image.LANCZOS))
+        frames = [finish(f) for f in frames]
+        save(frames[0], a.animate, save_all=True, append_images=frames[1:],
+             duration=durations, loop=0, disposal=1, blend=0)
 
+
+def save(im, path, **kw):
+    """Write atomically, so fastfetch never reads half a file."""
+    out = Path(os.path.expanduser(path))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".tmp.png")
+    im.save(tmp, format="PNG", **kw)
+    os.replace(tmp, out)
 
 if __name__ == "__main__":
     main()

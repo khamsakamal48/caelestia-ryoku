@@ -8,12 +8,18 @@ set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-ryoku
 CARRIER=${XDG_CACHE_HOME:-$HOME/.cache}/ryoku/matugen-carrier.json
-FACE=$HOME/.face STYLE=tint BACKGROUND=keep OUT=
+FACE=$HOME/.face STYLE=tint BACKGROUND=keep OUT= BLOCKS=144 ANIMATE=1
 # shellcheck source=/dev/null
 [[ -r $HERE/options.env ]] && . "$HERE/options.env"
 [[ -n $OUT && -f $FACE ]] || exit 0
 
-args=(--background "$BACKGROUND")
+args=(--background "$BACKGROUND" --blocks "$BLOCKS")
+# The animation renderer.sh plays; the still OUT stays for the Hub and fallback.
+if [[ $ANIMATE == 1 ]]; then
+    args+=(--animate "$HERE/emblem-anim.png")
+else
+    rm -f "$HERE/emblem-anim.png"
+fi
 # Round the corners like the windows (corners.py does the cell arithmetic).
 cols=$(ryoku-hub fastfetch get 2>/dev/null \
     | python3 -Ic 'import json,sys; print(json.load(sys.stdin)["logo"]["width"])' 2>/dev/null) || cols=40
