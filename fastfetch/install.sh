@@ -6,6 +6,9 @@
 #
 #   fastfetch/install.sh              install / update
 #   fastfetch/install.sh --uninstall  back to Ryoku's emblem
+#   BACKGROUND=keep|dissolve fastfetch/install.sh
+#                                     keep the photo's background (dimmed),
+#                                     as a square or with dithered edges
 #
 # The cut-out uses MODNet (Apache-2.0), a 25 MB portrait-matting model, run by
 # onnxruntime from a private venv. Both live in ~/.cache/caelestia-ryoku, so
@@ -22,6 +25,7 @@ OUT=$PICS/ryoemblems/kamal.png
 SRC=${OUT/#$HOME/\~}
 RYOKU_EMBLEM="~/.local/share/ryoku/assets/brand/fastfetch-emblem.png"
 WIDTH=40 HEIGHT=20    # cells; the image is square and a cell is about 1:2
+PAD_TOP=2             # blank lines above it; Ryoku's 5 sits the face too low
 
 CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-ryoku
 VENV=$CACHE/portrait-venv
@@ -42,7 +46,8 @@ current_size() {
 
 # Point the emblem at $1 through the Hub's own model, the same write
 # Ryoku Hub > Fastfetch > Emblem makes; the rest of the readout is kept.
-# $2/$3 set the size in cells; omit them to keep the current size.
+# $2/$3/$4 set width, height and top padding in cells; omit them to keep the
+# current layout.
 set_source() {
     local model
     model=$(ryoku-hub fastfetch get | python3 -Ic '
@@ -50,14 +55,15 @@ import json, sys
 m = json.load(sys.stdin)
 m["logo"].update(kind="image", source=sys.argv[1], dither=False)
 if len(sys.argv) > 3:
-    m["logo"].update(width=int(sys.argv[2]), height=int(sys.argv[3]))
+    m["logo"].update(width=int(sys.argv[2]), height=int(sys.argv[3]),
+                     paddingTop=int(sys.argv[4]))
 print(json.dumps(m))' "$@")
     ryoku-hub fastfetch save "$model" >/dev/null
 }
 
 if [[ ${1:-} == --uninstall ]]; then
     if [[ $(current_source) == "$SRC" ]]; then
-        set_source "$RYOKU_EMBLEM" 28 14   # Ryoku's default size
+        set_source "$RYOKU_EMBLEM" 28 14 5   # Ryoku's default layout
     fi
     rm -f "$OUT"
     rm -rf "$VENV" "$MODEL"
@@ -85,12 +91,13 @@ if ! echo "$MODEL_SHA  $MODEL" | sha256sum -c --status 2>/dev/null; then
     mv "$MODEL.part" "$MODEL"
 fi
 
-"$VENV/bin/python" -I "$HERE/portrait.py" "$MODEL" "$FACE" "$OUT" >/dev/null
+"$VENV/bin/python" -I "$HERE/portrait.py" "$MODEL" "$FACE" "$OUT" \
+    --background "${BACKGROUND:-cut}" >/dev/null
 # A size you picked in the Hub is kept; Ryoku's default 28x14 is too small
 # for a face, so that one is bumped.
 if [[ $(current_source) == "$SRC" && $(current_size) != "28 14" ]]; then
     echo "Fastfetch emblem refreshed from $FACE"
 else
-    set_source "$SRC" "$WIDTH" "$HEIGHT"
+    set_source "$SRC" "$WIDTH" "$HEIGHT" "$PAD_TOP"
     echo "Fastfetch emblem set to your portrait (shows on the next fastfetch)"
 fi

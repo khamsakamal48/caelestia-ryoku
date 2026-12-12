@@ -6,7 +6,7 @@
 MODEL     MODNet portrait-matting ONNX model (fastfetch/install.sh fetches it)
 SRC       the picture, default ~/.face (the account picture)
 OUT       default ~/Pictures/ryoemblems/kamal.png
---pixels  pixel grid across the emblem (80)
+--pixels  pixel grid across the emblem (96)
 --tones   grey levels (8)
 --head    crop width as a multiple of the head's width (1.75)
 
@@ -27,6 +27,7 @@ from PIL import Image, ImageFilter, ImageOps
 MATTE = 512                      # MODNet's reference size (a multiple of 32)
 WORK = 1024                      # working resolution before pixelation
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16 + 1 / 32
+DIM = 0.5                        # background brightness when it is kept
 INK, PAPER = 34, 254             # darkest/lightest grey; the floor keeps a black
                                  # shirt visible against a dark terminal
 
@@ -73,16 +74,36 @@ def pixelate(gray, alpha, n, tones):
     return Image.fromarray(out)
 
 
-def portrait(model, src, n, tones, head):
+def edge_fade(margin):
+    """1 inside, falling to 0 over `margin` (fraction of the side) at each edge."""
+    r = np.arange(WORK) / (WORK - 1)
+    ramp = np.clip(np.minimum(r, 1 - r) / margin, 0, 1)
+    return np.minimum.outer(ramp, ramp)
+
+
+def portrait(model, src, n, tones, head, background="cut"):
     im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
     alpha = matte(model, im)
     box = head_crop(alpha, head)
     gray = ImageOps.grayscale(im.crop(box).resize((WORK, WORK), Image.LANCZOS))
     gray = ImageOps.autocontrast(gray, cutoff=1)
     alpha = alpha.crop(box).resize((WORK, WORK), Image.LANCZOS)
-    # The shoulders dissolve over the bottom fifth instead of ending in a cut.
-    fade = np.clip((1 - np.arange(WORK) / WORK) / 0.22, 0, 1)[:, None]
-    alpha = Image.fromarray((np.asarray(alpha, float) * fade).astype(np.uint8))
+    if background != "cut":
+        # Keep the background but dim it, so bright lights behind you don't
+        # outshine your face.
+        m = np.asarray(alpha, float) / 255
+        g = np.asarray(gray, float) * (DIM + (1 - DIM) * m)
+        gray = Image.fromarray(g.astype(np.uint8))
+    if background == "cut":
+        # The shoulders dissolve over the bottom fifth instead of ending in a cut.
+        fade = np.clip((1 - np.arange(WORK) / WORK) / 0.22, 0, 1)[:, None]
+        a = np.asarray(alpha, float) * fade
+    elif background == "dissolve":
+        # Background kept; all four edges break up into the dither.
+        a = 255 * edge_fade(0.16)
+    else:  # keep: the full square, hard edges
+        a = np.full((WORK, WORK), 255.0)
+    alpha = Image.fromarray(a.astype(np.uint8))
     small = pixelate(gray, alpha, n, tones)
     # Whole-number upscale, so kitty gets crisp square pixels.
     return small.resize((n * (WORK // n),) * 2, Image.NEAREST)
@@ -93,14 +114,18 @@ def main():
     ap.add_argument("model")
     ap.add_argument("src", nargs="?", default="~/.face")
     ap.add_argument("out", nargs="?", default="~/Pictures/ryoemblems/kamal.png")
-    ap.add_argument("--pixels", type=int, default=80)
+    ap.add_argument("--pixels", type=int, default=96)
     ap.add_argument("--tones", type=int, default=8)
     ap.add_argument("--head", type=float, default=1.75)
+    ap.add_argument("--background", choices=["cut", "dissolve", "keep"], default="cut",
+                    help="cut the person out (default), keep the background with "
+                         "dithered edges, or keep it as a hard-edged square")
     a = ap.parse_args()
     out = Path(os.path.expanduser(a.out))
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".tmp.png")
-    portrait(a.model, os.path.expanduser(a.src), a.pixels, a.tones, a.head).save(tmp)
+    portrait(a.model, os.path.expanduser(a.src), a.pixels, a.tones, a.head,
+             a.background).save(tmp)
     os.replace(tmp, out)
     print(out)
 
