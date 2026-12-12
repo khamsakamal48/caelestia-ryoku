@@ -27,7 +27,7 @@ OUT=$PICS/ryoemblems/kamal.png
 # The Hub writes sources with a leading ~ so the config stays portable.
 SRC=${OUT/#$HOME/\~}
 RYOKU_EMBLEM="~/.local/share/ryoku/assets/brand/fastfetch-emblem.png"
-WIDTH=40 HEIGHT=20    # cells; the image is square and a cell is about 1:2
+WIDTH=32 HEIGHT=16    # cells; the image is square and a cell is about 1:2
 PAD_TOP=2             # blank lines above it; Ryoku's 5 sits the face too low
 
 LIB=$HOME/.local/share/caelestia-ryoku/fastfetch
@@ -66,12 +66,12 @@ print(json.dumps(m))' "$@")
     ryoku-hub fastfetch save "$model" >/dev/null
 }
 
-# Keep the readout clear of the emblem in narrow windows. With the emblem the
-# values start at column 57, and a half-screen kitty is ~97 columns. Fastfetch
+# Keep the readout clear of the emblem in narrow windows. With the 32-cell emblem
+# the values start at column 49, and a half-screen kitty is ~97 columns. Fastfetch
 # prints while the window is still full width; when Hyprland then halves it,
 # kitty re-wraps any longer line onto the next row, under the emblem (kitty
 # re-wraps on resize whatever DECAWM said). So the long values are shortened to
-# end by column ~92: CPU and GPU print just their names, PKGS a short count.
+# end by column ~84: CPU and GPU print just their names, PKGS a short count.
 # disableLinewrap cuts lines at the edge in windows narrower than that.
 # $1 is true to set all this, false to drop it.
 set_readout() {
@@ -136,18 +136,21 @@ install -Dm644 "$HERE/portrait.py" "$LIB/portrait.py"
 install -Dm644 "$HERE/corners.py" "$LIB/corners.py"
 printf 'FACE=%q\nOUT=%q\nSTYLE=%q\nBACKGROUND=%q\n' \
     "$FACE" "$OUT" "${STYLE:-tint}" "${BACKGROUND:-keep}" > "$LIB/options.env"
-"$LIB/refresh.sh"
 install -Dm644 "$HERE/kamal-emblem.path" "$UNITS/kamal-emblem.path"
 install -Dm644 "$HERE/kamal-emblem.service" "$UNITS/kamal-emblem.service"
 systemctl --user daemon-reload
 systemctl --user enable --now kamal-emblem.path >/dev/null 2>&1 \
     || warn "could not start kamal-emblem.path; the tint won't follow theme changes"
-# A size you picked in the Hub is kept; Ryoku's default 28x14 is too small
-# for a face, so that one is bumped.
-if [[ $(current_source) == "$SRC" && $(current_size) != "28 14" ]]; then
+# A size you picked in the Hub is kept. Ryoku's default 28x14 is too small for
+# a face and 40x20 (this script's old size) too wide for a split window, so
+# those two are replaced.
+size=$(current_size)
+if [[ $(current_source) == "$SRC" && $size != "28 14" && $size != "40 20" ]]; then
     echo "Fastfetch emblem refreshed from $FACE"
 else
     set_source "$SRC" "$WIDTH" "$HEIGHT" "$PAD_TOP"
     echo "Fastfetch emblem set to your portrait (shows on the next fastfetch)"
 fi
 set_readout true
+# Built after the size is settled: the corner radius depends on the width.
+"$LIB/refresh.sh"
