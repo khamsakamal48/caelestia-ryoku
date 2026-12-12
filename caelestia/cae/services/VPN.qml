@@ -21,7 +21,7 @@ Singleton {
 
     property bool connectPending: false
     property bool disconnectPending: false
-    readonly property bool connecting: connectProc.running || connectPending
+    readonly property bool connecting: connectProc.running || connectPending || connectPollTimer.running
     readonly property bool disconnecting: disconnectProc.running || disconnectPending
 
     // Internal id of the currently selected provider (persisted). Only one
@@ -679,6 +679,11 @@ Singleton {
                 }
 
                 statusCheckTimer.start();
+                // Browser-based logins (openvpn3, netbird) return before the
+                // tunnel is up and nmcli never reports the tun device, so keep
+                // polling until it appears or we give up.
+                root.connectPollsLeft = 45;
+                connectPollTimer.restart();
             });
         }
         stdout: SplitParser {
@@ -799,6 +804,23 @@ Singleton {
                         root.serverLocation = server;
                 }
             }
+        }
+    }
+
+    property int connectPollsLeft: 0
+
+    Timer {
+        id: connectPollTimer
+
+        interval: 2000
+        repeat: true
+        onTriggered: {
+            if (root.connected || root.connectPollsLeft <= 0) {
+                stop();
+                return;
+            }
+            root.connectPollsLeft--;
+            root.checkStatus();
         }
     }
 
