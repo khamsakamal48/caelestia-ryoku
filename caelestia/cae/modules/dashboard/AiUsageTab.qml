@@ -22,6 +22,14 @@ ColumnLayout {
     readonly property real weekTokens: days.reduce((sum, d) => sum + (d.tokens || 0), 0)
     readonly property bool anyCard: AiUsage.settings.showSession || AiUsage.settings.showWeekly || AiUsage.settings.showDaily
 
+    // Both sources stamp the refresh as local "HH:MM:SS"; shown in the system's clock format.
+    function clockTime(stamp: string): string {
+        const [h, m] = stamp.split(":").map(Number);
+        const t = new Date();
+        t.setHours(h, m, 0, 0);
+        return Qt.formatTime(t, Units.twelveHourClock ? "h:mm AP" : "hh:mm");
+    }
+
     spacing: Tokens.spacing.medium
 
     RowLayout {
@@ -62,7 +70,7 @@ ColumnLayout {
         }
 
         StyledText {
-            text: !root.usage ? (AiUsage.useDario ? AiUsage.darioError || Tr.tr("Connecting…") : Tr.tr("No data yet")) : root.usage.updated_at ? Tr.tr("Updated %1").arg(root.usage.updated_at.slice(0, 5)) + (AiUsage.useDario && AiUsage.observedAccounts.length < AiUsage.distinctAccounts.length ? ` · ${Tr.tr("pool from %1 of %2 accounts").arg(AiUsage.observedAccounts.length).arg(AiUsage.distinctAccounts.length)}` : "") + (AiUsage.claudeStale ? ` · ${AiUsage.useDario ? AiUsage.darioError : Tr.tr("last refresh failed")}` : "") : ""
+            text: !root.usage ? (AiUsage.useDario ? AiUsage.darioError || Tr.tr("Connecting…") : Tr.tr("No data yet")) : root.usage.updated_at ? Tr.tr("Updated %1").arg(root.clockTime(root.usage.updated_at)) + (AiUsage.useDario && AiUsage.observedAccounts.length < AiUsage.distinctAccounts.length ? ` · ${Tr.tr("pool from %1 of %2 accounts").arg(AiUsage.observedAccounts.length).arg(AiUsage.distinctAccounts.length)}` : "") + (AiUsage.claudeStale ? ` · ${AiUsage.useDario ? AiUsage.darioError : Tr.tr("last refresh failed")}` : "") : ""
             font: Tokens.font.body.small
             color: AiUsage.claudeStale || (AiUsage.useDario && !root.usage && AiUsage.darioError) ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
         }
