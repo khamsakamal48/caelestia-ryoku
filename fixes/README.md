@@ -27,6 +27,7 @@ problem, or changed the files a fix hooks into.
 | [Black lock after display sleep](#17-black-lock-after-display-sleep) | Lid shut with HDMI: after the monitor sleeps or switches input while locked, HDMI and VNC are black and ignore clicks | `lock/lock-surface-watchdog.{sh,service}` |
 | [Docked suspend on monitor sleep](#18-docked-suspend-on-monitor-sleep) | Lid shut with HDMI and power: unreachable over SSH/VNC after the screens turn off; on opening the lid the panel is black with only a cursor | `clamshell/install.sh`, `lock/lock-surface-watchdog.sh` |
 | [Kitty stays dark](#20-kitty-stays-dark) | Kitty turns light when Ryoku is in light mode | `kitty/install.sh`, `kitty/kitty-dark.{sh,path,service}` |
+| [Files in OpenXplorer](#21-files-in-openxplorer) | RyoVM's server FILES button opens Nautilus (Home) instead of the default file manager; sftp links and Caelestia's recording folder button ignore it too | `quickshell/ryovm-files-apply.sh`, `quickshell/ryovm-files-default-fm.patch` |
 
 Apply them in this order: fix 1 was the root cause behind most of the rest.
 
@@ -760,3 +761,58 @@ signals running kitties to reload. A user path unit re-runs it whenever
 refuses to overwrite a `user.conf` it did not write.
 
 **Undo.** `bash fixes/kitty/install.sh --uninstall`.
+
+## 21. Files in OpenXplorer
+
+**Problem.** OpenXplorer (Flatpak `io.winspace.Development`) is the default
+file manager for `inode/directory`, but several entry points bypass that
+default. RyoVM's server FILES button runs `nautilus sftp://…` directly
+(`ryovm/Singletons/Remotes.qml`, `openFiles`). No app is set for
+`x-scheme-handler/sftp`, so `xdg-open sftp://…` has nowhere to go. Caelestia's
+recording folder button uses `general.apps.explorer`, which defaults to
+Thunar, and Thunar isn't installed.
+
+**Check.**
+
+```sh
+grep -n '"nautilus", "sftp://"' /usr/share/ryoku/config/quickshell/ryovm/Singletons/Remotes.qml
+xdg-mime query default x-scheme-handler/sftp
+```
+
+A match from the first command, or an empty second line, means the fix is
+needed.
+
+**Apply.**
+
+```sh
+xdg-mime default io.winspace.Development.desktop inode/directory inode/mount-point \
+    x-scheme-handler/sftp x-scheme-handler/ftp x-scheme-handler/smb
+bash fixes/quickshell/ryovm-files-apply.sh
+jq '.general.apps.explorer = ["flatpak","run","--command=openxplorer","io.winspace.Development","--select"]' \
+    ~/.config/caelestia/shell.json > /tmp/shell.json && mv /tmp/shell.json ~/.config/caelestia/shell.json
+```
+
+The script regenerates a `user_edits` fork of `Remotes.qml` from the shipped
+file and changes `nautilus` to `xdg-open`, so FILES follows the sftp default.
+OpenXplorer mounts the gvfs location itself and asks for the password. Re-run
+the script after a Ryoku update that changes `Remotes.qml`; it exits early if
+the shipped file no longer hardcodes Nautilus. Then reopen RyoVM.
+
+Point Super+E (`ryoku-app files`) at the Flatpak too, either under Files in
+Ryoku Settings > Default Apps or with:
+
+```sh
+ryoku-hub desktop save "$(ryoku-hub desktop get | jq -c '.desktop.apps.files = "flatpak run io.winspace.Development"')"
+```
+
+OpenXplorer already owns `org.freedesktop.FileManager1`, so "show in folder"
+from browsers and other apps lands there.
+
+A server whose key is set only on its `~/.ssh/config` alias still fails with
+"Permission denied" when FILES runs, in any file manager. RyoVM passes the
+host's IP, and the alias's `IdentityFile` doesn't apply to it. Add the IP to
+that `Host` line, e.g. `Host AWS_Server 35.154.33.183`.
+
+**Undo.** `bash fixes/quickshell/ryovm-files-apply.sh --uninstall`, then
+restore `~/.config/mimeapps.list` and drop `general.apps.explorer` from
+`shell.json`.
