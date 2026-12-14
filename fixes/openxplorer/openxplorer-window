@@ -3,16 +3,84 @@
 # lands on the current workspace with focus. Without --new-window the running
 # instance silently reuses its last window wherever it is. A file argument
 # opens its folder (--select would reuse the last window).
+#
+# OpenXplorer cannot answer gvfs password prompts: an unmounted sftp/ftp/smb
+# location that needs a password shows "This location is unavailable". So
+# mount such locations here first. gio mount runs under a pty (without a
+# terminal it never logs in); the keyring's saved password is tried first,
+# then a zenity password dialog.
 set -eu
+
+reap_orphans() {
+    # gvfs runs ssh with -oControlMaster=auto. When a login never finishes (a
+    # password nobody answered), gvfsd-sftp gives up and the ssh lingers,
+    # reparented, still owning the shared control socket; every later login to
+    # that host queues behind it and times out. Kill only such orphans: gvfs
+    # ssh processes whose parent is no longer gvfsd-sftp.
+    host=$(printf '%s' "$1" | sed -E 's|^[a-z]+://([^@/]*@)?([^/:]+).*|\2|')
+    for pid in $(pgrep -x ssh); do
+        args=$(tr '\0' ' ' < /proc/"$pid"/cmdline 2>/dev/null) || continue
+        case $args in *gvfsd-sftp*" $host sftp"*) ;; *) continue ;; esac
+        parent=$(ps -o comm= -p "$(ps -o ppid= -p "$pid")" 2>/dev/null)
+        [ "$parent" = gvfsd-sftp ] || kill "$pid" 2>/dev/null || true
+    done
+}
+
+mount_remote() {
+    gio info "$1" >/dev/null 2>&1 && return 0     # already mounted
+    case $1 in sftp://*|ssh://*) reap_orphans "$1" ;; esac
+    python3 -I - "$1" <<'EOF' || notify-send -a OpenXplorer "Could not mount" "$1" 2>/dev/null || true
+import os, pty, select, subprocess, sys, time
+uri = sys.argv[1]
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp("gio", ["gio", "mount", uri])
+buf, asked, deadline = b"", 0, time.time() + 60
+while time.time() < deadline:
+    r, _, _ = select.select([fd], [], [], 0.5)
+    if not r:
+        continue
+    try:
+        d = os.read(fd, 4096)
+    except OSError:
+        break
+    if not d:
+        break
+    buf += d
+    tail = buf.decode(errors="replace").rstrip().lower()
+    if tail.endswith("password:"):
+        if asked >= 3:
+            break
+        asked += 1
+        p = subprocess.run(["zenity", "--password", "--title=Connect to " + uri.split("/")[2]],
+                           capture_output=True, text=True)
+        if p.returncode != 0:
+            break
+        os.write(fd, p.stdout.rstrip("\n").encode() + b"\n")
+        buf = b""
+    elif tail.endswith(":") and ("user" in tail[-40:] or "domain" in tail[-40:]):
+        break  # needs a username/domain: let the file manager report it
+for _ in range(20):                      # gio exits right after its last output
+    done, status = os.waitpid(pid, os.WNOHANG)
+    if done:
+        sys.exit(os.waitstatus_to_exitcode(status))
+    time.sleep(0.1)
+os.kill(pid, 9)
+os.waitpid(pid, 0)
+sys.exit(1)
+EOF
+}
+
 n=$#
 i=0
 while [ "$i" -lt "$n" ]; do
     a=$1; shift; i=$((i + 1))
     case $a in
-        file://*) p=$(printf '%s' "${a#file://}" | sed 's/%20/ /g') ;;
-        *) p=$a ;;
+        sftp://*|ssh://*|ftp://*|smb://*) mount_remote "$a" ;;
+        file://*) p=$(printf '%s' "${a#file://}" | sed 's/%20/ /g')
+                  [ -f "$p" ] && a=$(dirname -- "$p") ;;
+        *) [ -f "$a" ] && a=$(dirname -- "$a") ;;
     esac
-    [ -f "$p" ] && a=$(dirname -- "$p")
     set -- "$@" "$a"
 done
 exec flatpak run --branch=master --arch=x86_64 --command=openxplorer io.winspace.Development --new-window "$@"

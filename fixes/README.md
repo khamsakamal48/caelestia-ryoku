@@ -27,7 +27,7 @@ problem, or changed the files a fix hooks into.
 | [Black lock after display sleep](#17-black-lock-after-display-sleep) | Lid shut with HDMI: after the monitor sleeps or switches input while locked, HDMI and VNC are black and ignore clicks | `lock/lock-surface-watchdog.{sh,service}` |
 | [Docked suspend on monitor sleep](#18-docked-suspend-on-monitor-sleep) | Lid shut with HDMI and power: unreachable over SSH/VNC after the screens turn off; on opening the lid the panel is black with only a cursor | `clamshell/install.sh`, `lock/lock-surface-watchdog.sh` |
 | [Kitty stays dark](#20-kitty-stays-dark) | Kitty turns light when Ryoku is in light mode | `kitty/install.sh`, `kitty/kitty-dark.{sh,path,service}` |
-| [Files in OpenXplorer](#21-files-in-openxplorer) | RyoVM's server FILES button opens Nautilus (Home) instead of the default file manager; sftp links and Caelestia's recording folder button ignore it too; OpenXplorer "doesn't open" because it reuses a window on another workspace | `openxplorer/openxplorer-window`, `quickshell/ryovm-files-apply.sh`, `quickshell/ryovm-files-default-fm.patch` |
+| [Files in OpenXplorer](#21-files-in-openxplorer) | RyoVM's server FILES button opens Nautilus (Home) instead of the default file manager; sftp links and Caelestia's recording folder button ignore it too; OpenXplorer "doesn't open" because it reuses a window on another workspace, or can't mount a password sftp server | `openxplorer/openxplorer-window`, `quickshell/ryovm-files-apply.sh`, `quickshell/ryovm-files-default-fm.patch` |
 
 Apply them in this order: fix 1 was the root cause behind most of the rest.
 
@@ -809,10 +809,23 @@ re-run the `sed` line if a Flatpak update changes the launcher. Super+E
 (`ryoku-app files`) and Caelestia's recorder folder button call the launcher
 directly.
 
+**Passwords.** OpenXplorer can't answer gvfs password prompts. A server that
+needs a password and isn't mounted yet shows "This location is unavailable";
+key-based servers mount fine. So for `sftp://`, `ssh://`, `ftp://` and
+`smb://` locations the launcher mounts first with `gio mount`. That has to run
+under a pty, because without a terminal gvfs never finishes the login. The
+keyring's saved password is tried first, then a zenity password dialog.
+
+A login nobody answers leaves gvfs's `ssh` orphaned (reparented to
+`systemd --user`) while it still owns the `-oControlMaster=auto` socket in
+`$XDG_RUNTIME_DIR/gvfsd-sftp/`. Every later mount of that host queues behind it
+and fails with "Timed out when logging in" after about 40s. Before mounting,
+the launcher kills gvfs ssh processes for the host whose parent is no longer
+`gvfsd-sftp`.
+
 The `ryovm-files-apply.sh` script regenerates a `user_edits` fork of
 `Remotes.qml` from the shipped file and changes `nautilus` to `xdg-open`, so
-FILES follows the sftp default. OpenXplorer mounts the gvfs location itself and
-asks for the password. Re-run the script after a Ryoku update that changes
+FILES follows the sftp default. The launcher mounts the location before OpenXplorer opens it. Re-run the script after a Ryoku update that changes
 `Remotes.qml`; it exits early if the shipped file no longer hardcodes Nautilus.
 Then reopen RyoVM.
 
