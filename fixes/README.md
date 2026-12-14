@@ -27,7 +27,7 @@ problem, or changed the files a fix hooks into.
 | [Black lock after display sleep](#17-black-lock-after-display-sleep) | Lid shut with HDMI: after the monitor sleeps or switches input while locked, HDMI and VNC are black and ignore clicks | `lock/lock-surface-watchdog.{sh,service}` |
 | [Docked suspend on monitor sleep](#18-docked-suspend-on-monitor-sleep) | Lid shut with HDMI and power: unreachable over SSH/VNC after the screens turn off; on opening the lid the panel is black with only a cursor | `clamshell/install.sh`, `lock/lock-surface-watchdog.sh` |
 | [Kitty stays dark](#20-kitty-stays-dark) | Kitty turns light when Ryoku is in light mode | `kitty/install.sh`, `kitty/kitty-dark.{sh,path,service}` |
-| [Files in OpenXplorer](#21-files-in-openxplorer) | RyoVM's server FILES button opens Nautilus (Home) instead of the default file manager; sftp links and Caelestia's recording folder button ignore it too | `quickshell/ryovm-files-apply.sh`, `quickshell/ryovm-files-default-fm.patch` |
+| [Files in OpenXplorer](#21-files-in-openxplorer) | RyoVM's server FILES button opens Nautilus (Home) instead of the default file manager; sftp links and Caelestia's recording folder button ignore it too; OpenXplorer "doesn't open" because it reuses a window on another workspace | `openxplorer/openxplorer-window`, `quickshell/ryovm-files-apply.sh`, `quickshell/ryovm-files-default-fm.patch` |
 
 Apply them in this order: fix 1 was the root cause behind most of the rest.
 
@@ -785,25 +785,36 @@ needed.
 **Apply.**
 
 ```sh
+install -Dm755 fixes/openxplorer/openxplorer-window ~/.local/bin/openxplorer-window
+sed '0,/^Exec=/s|^Exec=.*|Exec='"$HOME"'/.local/bin/openxplorer-window %U|' \
+    ~/.local/share/flatpak/exports/share/applications/io.winspace.Development.desktop \
+    > ~/.local/share/applications/io.winspace.Development.desktop
 xdg-mime default io.winspace.Development.desktop inode/directory inode/mount-point \
     x-scheme-handler/sftp x-scheme-handler/ftp x-scheme-handler/smb
 bash fixes/quickshell/ryovm-files-apply.sh
-jq '.general.apps.explorer = ["flatpak","run","--command=openxplorer","io.winspace.Development","--select"]' \
+ryoku-hub desktop save "$(ryoku-hub desktop get | jq -c --arg c "$HOME/.local/bin/openxplorer-window" '.desktop.apps.files = $c')"
+jq --arg c "$HOME/.local/bin/openxplorer-window" '.general.apps.explorer = [$c]' \
     ~/.config/caelestia/shell.json > /tmp/shell.json && mv /tmp/shell.json ~/.config/caelestia/shell.json
 ```
 
-The script regenerates a `user_edits` fork of `Remotes.qml` from the shipped
-file and changes `nautilus` to `xdg-open`, so FILES follows the sftp default.
-OpenXplorer mounts the gvfs location itself and asks for the password. Re-run
-the script after a Ryoku update that changes `Remotes.qml`; it exits early if
-the shipped file no longer hardcodes Nautilus. Then reopen RyoVM.
+**Why a launcher.** A second launch of OpenXplorer hands its location to the
+running instance, which reuses its last window wherever that window is, and
+doesn't ask the compositor for focus. It looks as if nothing opened.
+`openxplorer-window` always passes `--new-window`, so the window opens on the
+current workspace with focus. A file argument opens its folder; `--select`
+would reuse the last window again. The desktop override in
+`~/.local/share/applications` keeps the Flatpak's ID, so the MIME defaults and
+OpenXplorer's own default check still match. It shadows the exported file, so
+re-run the `sed` line if a Flatpak update changes the launcher. Super+E
+(`ryoku-app files`) and Caelestia's recorder folder button call the launcher
+directly.
 
-Point Super+E (`ryoku-app files`) at the Flatpak too, either under Files in
-Ryoku Settings > Default Apps or with:
-
-```sh
-ryoku-hub desktop save "$(ryoku-hub desktop get | jq -c '.desktop.apps.files = "flatpak run io.winspace.Development"')"
-```
+The `ryovm-files-apply.sh` script regenerates a `user_edits` fork of
+`Remotes.qml` from the shipped file and changes `nautilus` to `xdg-open`, so
+FILES follows the sftp default. OpenXplorer mounts the gvfs location itself and
+asks for the password. Re-run the script after a Ryoku update that changes
+`Remotes.qml`; it exits early if the shipped file no longer hardcodes Nautilus.
+Then reopen RyoVM.
 
 OpenXplorer already owns `org.freedesktop.FileManager1`, so "show in folder"
 from browsers and other apps lands there.
@@ -813,6 +824,8 @@ A server whose key is set only on its `~/.ssh/config` alias still fails with
 host's IP, and the alias's `IdentityFile` doesn't apply to it. Add the IP to
 that `Host` line, e.g. `Host AWS_Server 35.154.33.183`.
 
-**Undo.** `bash fixes/quickshell/ryovm-files-apply.sh --uninstall`, then
-restore `~/.config/mimeapps.list` and drop `general.apps.explorer` from
-`shell.json`.
+**Undo.** `bash fixes/quickshell/ryovm-files-apply.sh --uninstall`, delete
+`~/.local/share/applications/io.winspace.Development.desktop` and
+`~/.local/bin/openxplorer-window`, restore `~/.config/mimeapps.list`, drop
+`general.apps.explorer` from `shell.json`, and pick another Files app in
+Default Apps.

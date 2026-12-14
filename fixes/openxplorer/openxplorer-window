@@ -1,0 +1,18 @@
+#!/bin/sh
+# Open OpenXplorer (Flatpak io.winspace.Development) in a NEW window, so it
+# lands on the current workspace with focus. Without --new-window the running
+# instance silently reuses its last window wherever it is. A file argument
+# opens its folder (--select would reuse the last window).
+set -eu
+n=$#
+i=0
+while [ "$i" -lt "$n" ]; do
+    a=$1; shift; i=$((i + 1))
+    case $a in
+        file://*) p=$(printf '%s' "${a#file://}" | sed 's/%20/ /g') ;;
+        *) p=$a ;;
+    esac
+    [ -f "$p" ] && a=$(dirname -- "$p")
+    set -- "$@" "$a"
+done
+exec flatpak run --branch=master --arch=x86_64 --command=openxplorer io.winspace.Development --new-window "$@"
