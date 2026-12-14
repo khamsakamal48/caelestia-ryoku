@@ -23,8 +23,12 @@ Item {
     property real sourceVolume
     property bool sourceMuted
     property real brightness
+    // Ignore the first values PipeWire and the backlight report at startup.
+    property bool ready
 
     function show(): void {
+        if (!ready)
+            return;
         screenState.osd = true;
         timer.restart();
     }
@@ -35,6 +39,14 @@ Item {
         sourceVolume = Audio.sourceVolume;
         sourceMuted = Audio.sourceMuted;
         brightness = root.monitor?.brightness ?? 0;
+        readyTimer.start();
+    }
+
+    Timer {
+        id: readyTimer
+
+        interval: 2000
+        onTriggered: root.ready = true
     }
 
     visible: offsetScale < 1
@@ -49,18 +61,22 @@ Item {
 
     Connections {
         function onMutedChanged(): void {
+            root.show();
             root.muted = Audio.muted;
         }
 
         function onVolumeChanged(): void {
+            root.show();
             root.volume = Audio.volume;
         }
 
         function onSourceMutedChanged(): void {
+            root.show();
             root.sourceMuted = Audio.sourceMuted;
         }
 
         function onSourceVolumeChanged(): void {
+            root.show();
             root.sourceVolume = Audio.sourceVolume;
         }
 
@@ -69,6 +85,7 @@ Item {
 
     Connections {
         function onBrightnessChanged(): void {
+            root.show();
             root.brightness = root.monitor?.brightness ?? 0;
         }
 

@@ -29,7 +29,7 @@ import "cae/modules/breaks" as Breaks
 // popouts, dashboard and session menu (vendored under cae/) inside its blob
 // border, laid out and driven the way Caelestia does, plus its launcher,
 // notification sidebar (fed by Ryoku's notification server), its volume and
-// brightness panel (on hover only) and Nexus
+// brightness panel (on hover and on volume/brightness changes) and Nexus
 // settings app. Ryoku's Controls (Super+Escape) is hosted as a
 // centred right-border drawer. Ryoku keeps what it owns: notifications, OSDs,
 // keybinds, wallpaper and theme, and session actions (routed through Ryoku's
@@ -374,7 +374,8 @@ Scope {
                 win.screenState.dashboard = false;
                 if (!utilitiesShortcutActive)
                     win.screenState.utilities = false;
-                win.screenState.osd = false;
+                if (osd.hovered)
+                    win.screenState.osd = false;
                 osd.hovered = false;
                 if (!trayMenuOpen()) {
                     win.popouts.hasCurrent = false;
@@ -404,7 +405,12 @@ Scope {
                 const rightDrawerWidth = Math.max(sidebar.width * (1 - sidebar.offsetScale), controls.width * (1 - controls.offsetScale));
                 const outOfRightDrawer = rightDrawerWidth <= 0 || x < width - rightDrawerWidth;
                 const showOsd = outOfRightDrawer && (inRightPanel(osdWrapper, x, y) || (atRightEdge && y > height / 3 && y < height * 2 / 3));
-                win.screenState.osd = showOsd;
+                // Hover closes the panel only if hover opened it; a volume/brightness key's
+                // popup stays until its own hide timer.
+                if (showOsd)
+                    win.screenState.osd = true;
+                else if (osd.hovered)
+                    win.screenState.osd = false;
                 osd.hovered = showOsd;
 
                 // Bottom-right corner: Caelestia's utilities panel (record, toggles, keep awake).

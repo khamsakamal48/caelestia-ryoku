@@ -296,10 +296,17 @@ PATCHES = [
      # Display names for a dario pool's accounts (cae-extras/modules/nexus/pages/panels/DarioAccountNames.qml).
      "        DarioAccountNames {}\n\n"
      "        // Behaviour\n"),
-    # Caelestia's volume/brightness panel opens only on hover of the right edge's middle:
-    # Ryoku already shows its own OSD on key presses, so it does not pop on changes.
-    *(("modules/osd/Wrapper.qml", f"root.show();\n            root.{p} =", f"root.{p} =")
-      for p in ("muted", "volume", "sourceMuted", "sourceVolume", "brightness")),
+    # Caelestia's volume/brightness panel pops on volume/brightness changes (Ryoku hides its
+    # own OSD under this style), but not for the first values reported at startup.
+    ("modules/osd/Wrapper.qml",
+     "    function show(): void {\n        screenState.osd = true;\n",
+     "    // Ignore the first values PipeWire and the backlight report at startup.\n"
+     "    property bool ready\n\n"
+     "    function show(): void {\n        if (!ready)\n            return;\n        screenState.osd = true;\n"),
+    ("modules/osd/Wrapper.qml",
+     "        brightness = root.monitor?.brightness ?? 0;\n    }\n",
+     "        brightness = root.monitor?.brightness ?? 0;\n        readyTimer.start();\n    }\n\n"
+     "    Timer {\n        id: readyTimer\n\n        interval: 2000\n        onTriggered: root.ready = true\n    }\n"),
     # VPN toggle: a browser-login connect (openvpn3, netbird) returns before the tunnel is up; keep polling.
     ('services/VPN.qml',
      '    readonly property bool connecting: connectProc.running || connectPending\n',
