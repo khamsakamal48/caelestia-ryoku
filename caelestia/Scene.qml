@@ -20,6 +20,7 @@ import "cae/modules/launcher" as Launcher
 import "cae/modules/sidebar" as Sidebar
 import "cae/modules/osd" as Osd
 import "cae/modules/utilities" as Utilities
+import "cae/modules/breaks" as Breaks
 
 // Caelestia's shell frame for Ryoku.
 //
@@ -32,7 +33,8 @@ import "cae/modules/utilities" as Utilities
 // settings app. Ryoku's Controls (Super+Escape) is hosted as a
 // centred right-border drawer. Ryoku keeps what it owns: notifications, OSDs,
 // keybinds, wallpaper and theme, and session actions (routed through Ryoku's
-// session daemon).
+// session daemon). Break reminders (eye and movement breaks, which lock the
+// session after a walk) are an addition of this port.
 Scope {
     id: root
 
@@ -64,6 +66,10 @@ Scope {
 
         Shortcuts {}
     }
+
+    // Break reminders (Cae.Breaks): the full-screen break and its one-minute heads-up.
+    Breaks.BreakScreen { screen: root.modelData }
+    Breaks.BreakHeadsUp { screen: root.modelData }
 
     Exclusion { size: bar.exclusiveZone; anchors { left: true; top: true; bottom: true } }
     Exclusion { size: win.borderThickness; anchors { top: true; left: true; right: true } }

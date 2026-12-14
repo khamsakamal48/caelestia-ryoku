@@ -143,6 +143,14 @@ QtObject {
             }
         },
         Component {
+            // Breaks
+            StackPage {
+                Component {
+                    BreaksPage {}
+                }
+            }
+        },
+        Component {
             // Language & region
             StackPage {
                 Component {

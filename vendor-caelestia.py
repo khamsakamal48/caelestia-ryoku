@@ -12,7 +12,8 @@ silently), and writes a qmldir per directory so the singletons resolve.
 Services in ADAPTED are not copied: hand-written adapters in
 caelestia/cae-adapters/ back them with Ryoku's services. Files in
 caelestia/cae-extras/ are added at the same path under cae/ (new features, such
-as the dashboard's AI usage tab; they may not replace an upstream file). Wallpaper and colour
+as the dashboard's AI usage tab and the break reminders; they may not replace
+an upstream file). Wallpaper and colour
 scheme pickers (launcher >wallpaper/>scheme/>variant, Nexus "Wallpaper &
 style") are left out: Ryoku's own app owns wallpaper and theme. Re-run after
 pulling a newer Caelestia.
@@ -313,6 +314,28 @@ PATCHES = [
     ("modules/utilities/cards/Record.qml",
      'text: Tr.tr("Screen recorder")\n                    font: Tokens.font.body.medium\n                    elide: Text.ElideRight\n',
      'text: Tr.tr("Screen recorder")\n                    font: Tokens.font.body.medium\n                    wrapMode: Text.WordWrap\n'),
+    # Break reminders (cae-extras/services/Breaks.qml): a "Breaks" page in Nexus, after Services...
+    ("modules/nexus/PageRegistry.qml",
+     '            description: Tr.tr("Poll intervals, lyrics backend"),\n            category: "shell"\n        },\n',
+     '            description: Tr.tr("Poll intervals, lyrics backend"),\n            category: "shell"\n        },\n'
+     '        {\n            label: Tr.tr("Breaks"),\n            icon: "self_improvement",\n'
+     '            description: Tr.tr("Eye and movement break reminders"),\n            category: "shell"\n        },\n'),
+    ("modules/nexus/PageCompRegistry.qml",
+     "                Component {\n                    NotificationsPage {}\n                }\n            }\n        },\n",
+     "                Component {\n                    NotificationsPage {}\n                }\n            }\n        },\n"
+     "        Component {\n            // Breaks\n            StackPage {\n                Component {\n                    BreaksPage {}\n                }\n            }\n        },\n"),
+    # ...and a "take a break" quick toggle in the utilities panel, whose tip says when the next walk is.
+    ("modules/utilities/cards/Toggles.qml", '"mirror", "zoom"].filter(', '"mirror", "zoom", "breaks"].filter('),
+    ("modules/utilities/cards/Toggles.qml",
+     '                DelegateChoice {\n                    roleValue: "vpn"\n',
+     '                DelegateChoice {\n                    roleValue: "breaks"\n                    delegate: Toggle {\n'
+     '                        icon: "self_improvement"\n                        isToggle: false\n'
+     '                        stateText: Breaks.settings.moveEnabled ? Tr.tr("next in %1").arg(Breaks.fmtIn(Breaks.nextMoveIn)) : Tr.tr("reminders off")\n'
+     '                        onClicked: Breaks.startNow("movement")\n                    }\n                }\n'
+     '                DelegateChoice {\n                    roleValue: "vpn"\n'),
+    ("modules/utilities/cards/Toggles.qml",
+     '.arg(Displays.targetLabel)]\n        };',
+     '.arg(Displays.targetLabel)],\n            self_improvement: [Tr.tr("Take a break"), Tr.tr("Start a movement break now. The screen locks when it ends")]\n        };'),
 ]
 # Blocks removed whole: (file, the text that starts it, the text that ends it).
 CUTS = [
@@ -473,6 +496,7 @@ def main():
     for f in EXTRAS.rglob("*.qml"):
         dst = OUT / f.relative_to(EXTRAS)
         assert not dst.exists(), f"cae-extras would replace vendored {dst.relative_to(OUT)}; patch it instead"
+        dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(f, dst)
 
     for d in sorted({p.parent for p in OUT.rglob("*.qml")}):

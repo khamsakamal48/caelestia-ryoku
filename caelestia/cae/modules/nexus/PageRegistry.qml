@@ -59,6 +59,12 @@ QtObject {
             category: "shell"
         },
         {
+            label: Tr.tr("Breaks"),
+            icon: "self_improvement",
+            description: Tr.tr("Eye and movement break reminders"),
+            category: "shell"
+        },
+        {
             label: Tr.tr("Language & region"),
             icon: "globe",
             description: Tr.tr("UI language, display units"),

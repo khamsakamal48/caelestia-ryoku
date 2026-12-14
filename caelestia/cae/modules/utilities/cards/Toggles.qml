@@ -35,7 +35,7 @@ StyledRect {
 
             seenIds.add(item.id);
             return true;
-        }).concat(["vpn", "darkMode", "nightLight", "airplane", "mirror", "zoom"].filter(id => !seenIds.has(id) && (id !== "vpn" || GlobalConfig.utilities.vpn.selectedProvider.length > 0) && ((id !== "mirror" && id !== "zoom") || Displays.hasExternal)).map(id => ({
+        }).concat(["vpn", "darkMode", "nightLight", "airplane", "mirror", "zoom", "breaks"].filter(id => !seenIds.has(id) && (id !== "vpn" || GlobalConfig.utilities.vpn.selectedProvider.length > 0) && ((id !== "mirror" && id !== "zoom") || Displays.hasExternal)).map(id => ({
                 id,
                 enabled: true
             })));
@@ -189,6 +189,15 @@ StyledRect {
                     }
                 }
                 DelegateChoice {
+                    roleValue: "breaks"
+                    delegate: Toggle {
+                        icon: "self_improvement"
+                        isToggle: false
+                        stateText: Breaks.settings.moveEnabled ? Tr.tr("next in %1").arg(Breaks.fmtIn(Breaks.nextMoveIn)) : Tr.tr("reminders off")
+                        onClicked: Breaks.startNow("movement")
+                    }
+                }
+                DelegateChoice {
                     roleValue: "vpn"
                     delegate: Toggle {
                         icon: "vpn_lock"
@@ -217,7 +226,8 @@ StyledRect {
             wb_incandescent: [Tr.tr("Night light"), Tr.tr("Warm the screen colour to ease eye strain at night")],
             flight: [Tr.tr("Airplane mode"), Tr.tr("Turn Wi-Fi and Bluetooth off together, or back on")],
             screen_share: [Tr.tr("Mirror displays"), Displays.mirrored ? Tr.tr("The laptop screen is shown on every display. Click to extend again") : Displays.internal ? Tr.tr("Show the laptop screen on the external display too, or extend back") : Tr.tr("Open the laptop lid to mirror its screen")],
-            zoom_in: [Tr.tr("Display zoom"), Displays.mirrored ? Tr.tr("Extend the displays first; a mirror copies the laptop screen") : Tr.tr("Make everything on %1 normal size (1x) or twice as big (2x). Remembered for this display").arg(Displays.targetLabel)]
+            zoom_in: [Tr.tr("Display zoom"), Displays.mirrored ? Tr.tr("Extend the displays first; a mirror copies the laptop screen") : Tr.tr("Make everything on %1 normal size (1x) or twice as big (2x). Remembered for this display").arg(Displays.targetLabel)],
+            self_improvement: [Tr.tr("Take a break"), Tr.tr("Start a movement break now. The screen locks when it ends")]
         };
         return tips[icon] ?? [icon, ""];
     }

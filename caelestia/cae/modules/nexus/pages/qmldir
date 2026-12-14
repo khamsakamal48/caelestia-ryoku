@@ -3,6 +3,7 @@ AboutPage AboutPage.qml
 AppsPage AppsPage.qml
 AudioPage AudioPage.qml
 BluetoothPage BluetoothPage.qml
+BreaksPage BreaksPage.qml
 LanguageAndRegion LanguageAndRegion.qml
 NetworkPage NetworkPage.qml
 PanelsPage PanelsPage.qml
