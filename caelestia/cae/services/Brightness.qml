@@ -207,6 +207,7 @@ Singleton {
             }
 
             brightness = value;
+            lastSet = Date.now();
 
             if (isAppleDisplay)
                 Quickshell.execDetached(["asdbctl", "set", rounded]);
@@ -228,6 +229,41 @@ Singleton {
                 initProc.command = ["sh", "-c", "echo a b c $(brightnessctl g) $(brightnessctl m)"];
 
             initProc.running = true;
+        }
+
+        // Ryoku's brightness keys (ryoku-cmd-brightness) change the laptop backlight without
+        // this service, so watch its sysfs file to keep the value (and the OSD) in step.
+        readonly property bool isPanel: /^(eDP|LVDS|DSI)/.test(modelData.name)
+        property string backlightDevice
+        property real lastSet: 0
+
+        readonly property Process backlightProc: Process {
+            running: monitor.isPanel
+            command: ["sh", "-c", "ryoku-hw-backlight 2>/dev/null || ls /sys/class/backlight | head -n1"]
+            stdout: StdioCollector {
+                onStreamFinished: monitor.backlightDevice = text.trim()
+            }
+        }
+
+        readonly property string backlightDir: monitor.isPanel && !monitor.isDdc && !monitor.isAppleDisplay && monitor.backlightDevice ? `/sys/class/backlight/${monitor.backlightDevice}/` : ""
+
+        readonly property FileView backlightMax: FileView {
+            path: monitor.backlightDir ? monitor.backlightDir + "max_brightness" : ""
+        }
+
+        readonly property FileView backlightFile: FileView {
+            path: monitor.backlightDir ? monitor.backlightDir + "brightness" : ""
+            watchChanges: true
+            onFileChanged: reload()
+            onLoaded: {
+                // Skip echoes of our own writes, so a dragged slider doesn't jump back.
+                if (Date.now() - monitor.lastSet < 500)
+                    return;
+                const max = parseInt(monitor.backlightMax.text());
+                const cur = parseInt(text());
+                if (max > 0 && !isNaN(cur))
+                    monitor.brightness = cur / max;
+            }
         }
 
         onBusNumChanged: initBrightness()
