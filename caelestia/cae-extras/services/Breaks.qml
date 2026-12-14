@@ -58,10 +58,12 @@ Singleton {
     readonly property real nextMoveIn: settingsAdapter.moveEnabled ? Math.max(0, moveDue - moveClock) : -1
 
     // Presence. Idle respects inhibitors, so a video that keeps the screen awake
-    // also keeps the clocks running: watching is not a break.
+    // also keeps the clocks running: watching is not a break. Ryoku's Keep Awake
+    // counts as present too: it is a logind inhibitor, which ext-idle-notify
+    // does not see, so sitting still with it on would read as a walk.
     readonly property int idleTimeout: 60
     property bool idleReady: false
-    readonly property bool away: (idleReady && idle.isIdle) || R.Presence.dark
+    readonly property bool away: (idleReady && idle.isIdle && !R.Toggles.keepAwake) || R.Presence.dark
     property real awaySince: 0
 
     // Postponement: a call (a microphone capture stream or an open camera) or a focused fullscreen app.
