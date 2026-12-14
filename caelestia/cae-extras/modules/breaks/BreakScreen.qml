@@ -150,37 +150,6 @@ PanelWindow {
                 font: Tokens.font.body.large
             }
 
-            StyledRect {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.maximumWidth: content.width
-                visible: !win.eyes && !win.away
-                implicitWidth: hint.implicitWidth + Tokens.padding.large * 2
-                implicitHeight: hint.implicitHeight + Tokens.padding.small * 2
-                radius: Tokens.rounding.full
-                color: Breaks.committed ? Colours.palette.m3tertiaryContainer : Colours.palette.m3secondaryContainer
-
-                RowLayout {
-                    id: hint
-
-                    anchors.centerIn: parent
-                    width: Math.min(implicitWidth, content.width - Tokens.padding.large * 2)
-                    spacing: Tokens.spacing.small
-
-                    MaterialIcon {
-                        text: Breaks.committed ? "lock" : "timer"
-                        color: Breaks.committed ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSecondaryContainer
-                    }
-
-                    StyledText {
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        text: Breaks.locking ? Tr.tr("Locking the screen…") : Breaks.committed ? Tr.tr("The screen locks when the break ends, so no one can use it while you're away") : Tr.tr("Skip or snooze in the next %1 s without locking").arg(Math.ceil(Breaks.graceLeft))
-                        color: Breaks.committed ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSecondaryContainer
-                        font: Tokens.font.body.small
-                    }
-                }
-            }
-
             RowLayout {
                 visible: !win.away
                 Layout.alignment: Qt.AlignHCenter
@@ -189,7 +158,7 @@ PanelWindow {
 
                 TextButton {
                     visible: !Breaks.committed
-                    type: TextButton.Tonal
+                    type: TextButton.Filled
                     horizontalPadding: Tokens.padding.extraLarge
                     verticalPadding: Tokens.padding.medium
                     font: Tokens.font.body.medium
@@ -199,12 +168,33 @@ PanelWindow {
 
                 TextButton {
                     visible: !Breaks.committed
-                    type: TextButton.Text
+                    type: TextButton.Tonal
                     horizontalPadding: Tokens.padding.extraLarge
                     verticalPadding: Tokens.padding.medium
                     font: Tokens.font.body.medium
                     text: Tr.tr("Skip")
                     onClicked: Breaks.skip()
+                }
+            }
+
+            // Plain caption, not a container: in Caelestia a filled shape reads as a button.
+            RowLayout {
+                visible: !win.eyes && !win.away
+                Layout.alignment: Qt.AlignHCenter
+                Layout.maximumWidth: content.width
+                spacing: Tokens.spacing.small
+
+                MaterialIcon {
+                    text: "timer"
+                    color: Colours.palette.m3outline
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: Tr.tr("You can snooze or skip for the next %1 s. After that the screen locks when the break ends").arg(Math.ceil(Breaks.graceLeft))
+                    color: Colours.palette.m3outline
+                    font: Tokens.font.body.small
                 }
             }
         }

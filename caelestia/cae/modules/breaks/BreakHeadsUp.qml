@@ -109,7 +109,7 @@ PanelWindow {
                 }
 
                 TextButton {
-                    type: TextButton.Text
+                    type: TextButton.Tonal
                     text: Tr.tr("Skip")
                     onClicked: Breaks.skip()
                 }
