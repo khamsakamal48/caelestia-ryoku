@@ -435,8 +435,8 @@ Singleton {
             property real eyesFor: 20
             // Movement breaks: every moveEvery minutes, moveFor minutes away from the desk.
             property bool moveEnabled: true
-            property real moveEvery: 60
-            property real moveFor: 5
+            property real moveEvery: 50
+            property real moveFor: 10
             // Seconds a movement break can be skipped or snoozed without locking.
             property int graceSec: 20
             property real snoozeMin: 5
