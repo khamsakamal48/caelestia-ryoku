@@ -192,9 +192,13 @@ StyledRect {
                     roleValue: "breaks"
                     delegate: Toggle {
                         icon: "self_improvement"
+                        inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         isToggle: false
                         stateText: Breaks.settings.moveEnabled ? Tr.tr("next in %1").arg(Breaks.fmtIn(Breaks.nextMoveIn)) : Tr.tr("reminders off")
-                        onClicked: Breaks.startNow("movement")
+                        onClicked: {
+                            root.screenState.utilities = false;
+                            Breaks.startNow("movement");
+                        }
                     }
                 }
                 DelegateChoice {

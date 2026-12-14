@@ -329,9 +329,9 @@ PATCHES = [
     ("modules/utilities/cards/Toggles.qml",
      '                DelegateChoice {\n                    roleValue: "vpn"\n',
      '                DelegateChoice {\n                    roleValue: "breaks"\n                    delegate: Toggle {\n'
-     '                        icon: "self_improvement"\n                        isToggle: false\n'
+     '                        icon: "self_improvement"\n                        inactiveOnColour: Colours.palette.m3onSurfaceVariant\n                        isToggle: false\n'
      '                        stateText: Breaks.settings.moveEnabled ? Tr.tr("next in %1").arg(Breaks.fmtIn(Breaks.nextMoveIn)) : Tr.tr("reminders off")\n'
-     '                        onClicked: Breaks.startNow("movement")\n                    }\n                }\n'
+     '                        onClicked: {\n                            root.screenState.utilities = false;\n                            Breaks.startNow("movement");\n                        }\n                    }\n                }\n'
      '                DelegateChoice {\n                    roleValue: "vpn"\n'),
     ("modules/utilities/cards/Toggles.qml",
      '.arg(Displays.targetLabel)]\n        };',
