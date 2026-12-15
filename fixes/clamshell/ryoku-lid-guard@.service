@@ -1,0 +1,12 @@
+# A shut lid on battery always ends asleep, hibernated or off (fix 22).
+# Installed by fixes/clamshell/install.sh as ryoku-lid-guard@<user>.service.
+[Unit]
+Description=Lid guard: escalate a failed lid suspend on battery for %i
+
+[Service]
+ExecStart=/usr/local/lib/ryoku-fixes/ryoku-lid-guard %i
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

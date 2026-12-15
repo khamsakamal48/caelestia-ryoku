@@ -16,7 +16,7 @@ problem, or changed the files a fix hooks into.
 | [Mac Command as Super over VNC](#6-mac-command-as-super-over-vnc) | From macOS Screen Sharing, ⌘ does nothing as Super | `xkb/rules/macvnc`, `xkb/symbols/macvnc_pc`, `hypr/user-blocks.lua` (wayvnc) |
 | [Wallpaper socket crash](#7-wallpaper-socket-crash) | "Quickshell has crashed" dialog at login or after `ryoku update` | `quickshell/wallpaper-socket-crash.patch` |
 | [Tray icons](#8-tray-icons) | Blurry full-colour app icons (Slack, Teams, Rusty Teams, Wispr Flow, ZapFast) in the bar tray | `tray-icons/apply.sh`, `tray-icons/icons/` |
-| [rclone sleep](#9-rclone-sleep) | Lid shut, then on open: black screen with only a cursor, or a frozen lock screen | `sleep/rclone-sleep@.service` |
+| [rclone sleep](#9-rclone-sleep) | Lid shut, then on open: black screen with only a cursor, or a frozen lock screen | `sleep/rclone-sleep@.service`, `sleep/dario-backup-sleep.conf` |
 | [Ryo app windows](#10-ryo-app-windows) | Ryoku Settings opens over the bar; Ryoport's SSH terminal and other Ryo apps open as small floating windows outside the gaps | `hypr/user-blocks.lua` (ryo-apps-tile) |
 | [Clipboard in RDP/VM](#11-clipboard-in-rdpvm) | Ctrl+C in a Windows RDP/VM window needs 2-3 tries; Ctrl+X loses the text | `clipboard/wl-clip-persist` |
 | [Wallpaper auto-rotate](#12-wallpaper-auto-rotate) | Auto-rotate in the wallpaper picker is clicked, but the wallpaper never changes | `wallpaper/restart-rotation.sh`, `wallpaper/rotation-watchdog.{sh,service,timer}` |
@@ -28,6 +28,7 @@ problem, or changed the files a fix hooks into.
 | [Docked suspend on monitor sleep](#18-docked-suspend-on-monitor-sleep) | Lid shut with HDMI and power: unreachable over SSH/VNC after the screens turn off; on opening the lid the panel is black with only a cursor | `clamshell/install.sh`, `lock/lock-surface-watchdog.sh` |
 | [Kitty stays dark](#20-kitty-stays-dark) | Kitty turns light when Ryoku is in light mode | `kitty/install.sh`, `kitty/kitty-dark.{sh,path,service}` |
 | [Files in OpenXplorer](#21-files-in-openxplorer) | RyoVM's server FILES button opens Nautilus (Home) instead of the default file manager; sftp links and Caelestia's recording folder button ignore it too; OpenXplorer "doesn't open" because it reuses a window on another workspace, or can't mount a password sftp server | `openxplorer/openxplorer-window`, `quickshell/ryovm-files-apply.sh`, `quickshell/ryovm-files-default-fm.patch` |
+| [Lid shut in a bag stays awake](#22-lid-shut-in-a-bag-stays-awake) | Lid shut on battery (Keep Awake or not), laptop goes in the bag and runs hot for hours | `clamshell/ryoku-lid-guard`, `clamshell/ryoku-lid-guard@.service`, `sleep/dario-backup-sleep.conf` |
 
 Apply them in this order: fix 1 was the root cause behind most of the rest.
 
@@ -263,7 +264,20 @@ sudo systemctl daemon-reload && sudo systemctl enable rclone-sleep@$USER.service
 Test with `systemctl suspend`. After resume, `journalctl -b -u rclone-sleep@$USER`
 should show the stop and start, and `mount -t fuse.rclone` both mounts.
 
-**Undo.** `sudo systemctl disable rclone-sleep@$USER.service` and delete the unit.
+The hourly root `dario-backup` job writes to `~/OneDrive`, so it can be the
+stuck client. Its drop-in stops it before `sleep.target`; the stop timeout's
+SIGKILL clears a FUSE wait:
+
+```sh
+sudo install -Dm644 fixes/sleep/dario-backup-sleep.conf /etc/systemd/system/dario-backup.service.d/sleep.conf
+sudo systemctl daemon-reload
+```
+
+On 2026-12-15 this fix was found **not installed** (`rclone-sleep@kamal.service`
+not-found), and suspends on 12-14 and 12-15 failed exactly this way; see fix 22.
+
+**Undo.** `sudo systemctl disable rclone-sleep@$USER.service` and delete the unit;
+delete `/etc/systemd/system/dario-backup.service.d/sleep.conf`.
 
 ## 10. Ryo app windows
 
@@ -842,3 +856,60 @@ that `Host` line, e.g. `Host AWS_Server 35.154.33.183`.
 `~/.local/bin/openxplorer-window`, restore `~/.config/mimeapps.list`, drop
 `general.apps.explorer` from `shell.json`, and pick another Files app in
 Default Apps.
+
+## 22. Lid shut in a bag stays awake
+
+**Problem.** With the lid shut on battery, the laptop stayed on in a bag for
+hours, hot, fans running. Keep Awake is not the cause: `ryoku-cmd-caffeine`
+holds an idle-only inhibitor, and lid sleep still goes through. The lid did
+ask for sleep. On 2026-12-15 at 17:01:50, AC was unplugged with the lid shut and
+`ryoku-clamshell` requested a secure suspend. The kernel then refused it 4 times
+in 80s (`Freezing user space processes failed … 1 tasks refusing to freeze`,
+`Device or resource busy`). The stuck task was `dario-backup`'s `mkdir`, waiting
+on the rclone OneDrive mount (fix 9). systemd gave up, and `ryoku-clamshell`
+counts an accepted suspend request as done, so nothing tried again. 2026-12-14
+16:06 failed the same way.
+
+**Check.**
+
+```sh
+journalctl -k | grep -A3 "refusing to freeze"
+journalctl -u systemd-suspend | grep "Device or resource busy"
+```
+
+**Apply.** First apply fix 9 (with the dario-backup drop-in), which removes the
+known blocker. Then install the guard for any blocker that is still unknown:
+
+```sh
+bash fixes/clamshell/install.sh
+```
+
+`ryoku-lid-guard@$USER.service` runs as root. Every 15s it checks the lid and
+the power supply, and it counts only **awake** time with the lid shut on
+battery. A wall-clock jump between ticks means the laptop slept, and that resets
+the count; so do an open lid or AC power. It then escalates:
+
+| Awake, lid shut on battery | Action |
+|---|---|
+| 60s | SIGKILL tasks in D state on a FUSE wait, then `ryoku-shell suspend` (secure: locks first) |
+| 180s | kill them again, lock, `systemctl hibernate -i` (swapfile `resume_offset=533760`) |
+| 360s | `systemctl poweroff -i` |
+
+Fix 18's AC-awake policy is untouched: with the lid shut on AC, the laptop stays
+awake.
+
+Test without sleeping by pointing the guard at fake sysfs files:
+
+```sh
+RYOKU_LID_STATE_GLOB=/tmp/t/lid/*/state RYOKU_POWER_SUPPLY_DIR=/tmp/t/ps \
+RYOKU_GUARD_INTERVAL=1 RYOKU_GUARD_STEP1=2 RYOKU_GUARD_STEP2=4 RYOKU_GUARD_STEP3=6 \
+RYOKU_GUARD_DRY_RUN=1 RYOKU_GUARD_TICKS=7 fixes/clamshell/ryoku-lid-guard $USER
+```
+
+After a real event, `journalctl -u ryoku-lid-guard@$USER` shows each step it took.
+
+**Undo.** `bash fixes/clamshell/install.sh --uninstall` removes the guard
+together with the rest of the clamshell fixes, or run
+`sudo systemctl disable --now ryoku-lid-guard@$USER` and delete
+`/etc/systemd/system/ryoku-lid-guard@.service` and
+`/usr/local/lib/ryoku-fixes/ryoku-lid-guard`.

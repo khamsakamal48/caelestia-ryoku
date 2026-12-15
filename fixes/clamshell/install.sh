@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 #
 # install.sh -- install the AC-awake ryoku-clamshell wrapper (fixes 2 + 18)
-# and the logind drop-in that keeps the login screen awake on AC (fix 19).
+# the logind drop-in that keeps the login screen awake on AC (fix 19), and the
+# root lid guard that hibernates or powers off a lid-shut laptop on battery
+# whose suspend failed (fix 22).
 #
 # Three places call ryoku-clamshell, and all three must get the wrapper:
 #   1. the ryoku-clamshell.service daemon   -> systemd drop-in (ExecStart)
@@ -108,6 +110,34 @@ uninstall_logind() {
   say "removed $LOGIND_DROPIN; logind reloaded"
 }
 
+# Fix 22: root lid guard. A suspend that the kernel refuses with the lid shut on
+# battery is retried, then hibernated, then powered off. Needs root.
+GUARD_BIN=/usr/local/lib/ryoku-fixes/ryoku-lid-guard
+GUARD_UNIT=/etc/systemd/system/ryoku-lid-guard@.service
+install_guard() {
+  if cmp -s -- "$HERE/ryoku-lid-guard" "$GUARD_BIN" &&
+    cmp -s -- "$HERE/ryoku-lid-guard@.service" "$GUARD_UNIT"; then
+    sudo systemctl enable --now "ryoku-lid-guard@$USER.service" >/dev/null
+    say "lid guard already current"
+    return
+  fi
+  sudo install -Dm755 -- "$HERE/ryoku-lid-guard" "$GUARD_BIN"
+  sudo install -Dm644 -- "$HERE/ryoku-lid-guard@.service" "$GUARD_UNIT"
+  sudo systemctl daemon-reload
+  sudo systemctl enable "ryoku-lid-guard@$USER.service" >/dev/null
+  sudo systemctl restart "ryoku-lid-guard@$USER.service"
+  say "installed lid guard (ryoku-lid-guard@$USER.service)"
+}
+
+uninstall_guard() {
+  [[ -e $GUARD_UNIT || -e $GUARD_BIN ]] || return 0
+  sudo systemctl disable --now "ryoku-lid-guard@$USER.service" >/dev/null 2>&1 || true
+  sudo rm -f -- "$GUARD_UNIT" "$GUARD_BIN"
+  sudo rmdir -- "${GUARD_BIN%/*}" 2>/dev/null || true
+  sudo systemctl daemon-reload
+  say "removed lid guard"
+}
+
 reload() {
   systemctl --user daemon-reload
   systemctl --user restart ryoku-clamshell.service
@@ -130,7 +160,8 @@ case "${1:-}" in
     write_user_lua 1
     reload
     install_logind
-    say "installed: $WRAPPER, $DROPIN, user.lua block, $LOGIND_DROPIN"
+    install_guard
+    say "installed: $WRAPPER, $DROPIN, user.lua block, $LOGIND_DROPIN, $GUARD_UNIT"
     ;;
   --uninstall)
     rm -f -- "$WRAPPER" "$DROPIN"
@@ -138,6 +169,7 @@ case "${1:-}" in
     [[ -f $USER_LUA ]] && grep -Fxq -- "$BEGIN" "$USER_LUA" && write_user_lua 0
     reload
     uninstall_logind
+    uninstall_guard
     say "removed; stock ryoku-clamshell policy is back"
     ;;
   -h|--help) sed -n '2,22p' "$0" ;;
