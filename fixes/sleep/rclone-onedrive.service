@@ -1,0 +1,25 @@
+[Unit]
+Description=rclone mount of OneDrive
+AssertPathIsDirectory=%h/OneDrive
+After=network-online.target
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/rclone mount onedrive: %h/OneDrive \
+  --vfs-cache-mode full \
+  --dir-cache-time 1000h \
+  --poll-interval 1m \
+  --vfs-cache-max-age 168h \
+  --vfs-cache-max-size 20G \
+  --vfs-cache-poll-interval 5m \
+  --vfs-read-ahead 128M \
+  --umask 022 \
+  --allow-other \
+  --default-permissions
+ExecStop=/usr/bin/fusermount3 -uz %h/OneDrive
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+

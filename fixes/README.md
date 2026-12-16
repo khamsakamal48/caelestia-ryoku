@@ -16,7 +16,7 @@ problem, or changed the files a fix hooks into.
 | [Mac Command as Super over VNC](#6-mac-command-as-super-over-vnc) | From macOS Screen Sharing, ⌘ does nothing as Super | `xkb/rules/macvnc`, `xkb/symbols/macvnc_pc`, `hypr/user-blocks.lua` (wayvnc) |
 | [Wallpaper socket crash](#7-wallpaper-socket-crash) | "Quickshell has crashed" dialog at login or after `ryoku update` | `quickshell/wallpaper-socket-crash.patch` |
 | [Tray icons](#8-tray-icons) | Blurry full-colour app icons (Slack, Teams, Rusty Teams, Wispr Flow, ZapFast) in the bar tray | `tray-icons/apply.sh`, `tray-icons/icons/` |
-| [rclone sleep](#9-rclone-sleep) | Lid shut, then on open: black screen with only a cursor, or a frozen lock screen | `sleep/rclone-sleep@.service`, `sleep/dario-backup-sleep.conf` |
+| [rclone sleep](#9-rclone-sleep) | Lid shut, then on open: black screen with only a cursor, or a frozen lock screen | `sleep/rclone-sleep@.service`, `sleep/rclone-{gdrive,onedrive}.service`, `sleep/dario-backup-sleep.conf` |
 | [Ryo app windows](#10-ryo-app-windows) | Ryoku Settings opens over the bar; Ryoport's SSH terminal and other Ryo apps open as small floating windows outside the gaps | `hypr/user-blocks.lua` (ryo-apps-tile) |
 | [Clipboard in RDP/VM](#11-clipboard-in-rdpvm) | Ctrl+C in a Windows RDP/VM window needs 2-3 tries; Ctrl+X loses the text | `clipboard/wl-clip-persist` |
 | [Wallpaper auto-rotate](#12-wallpaper-auto-rotate) | Auto-rotate in the wallpaper picker is clicked, but the wallpaper never changes | `wallpaper/restart-rotation.sh`, `wallpaper/rotation-watchdog.{sh,service,timer}` |
@@ -272,6 +272,22 @@ SIGKILL clears a FUSE wait:
 sudo install -Dm644 fixes/sleep/dario-backup-sleep.conf /etc/systemd/system/dario-backup.service.d/sleep.conf
 sudo systemctl daemon-reload
 ```
+
+The mount units themselves must unmount lazily. With a plain
+`fusermount -u`, a stop while any program has a file open under the mount
+fails with `Device or resource busy`. rclone still exits, leaving a dead FUSE
+mount behind (`Transport endpoint is not connected`), and every later start fails
+`AssertPathIsDirectory`. On 2026-12-16 a sleep stop at 02:10 left `~/OneDrive`
+like that until it was cleared by hand. `sleep/rclone-{gdrive,onedrive}.service`
+use `fusermount3 -uz` instead:
+
+```sh
+install -m644 fixes/sleep/rclone-gdrive.service fixes/sleep/rclone-onedrive.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+```
+
+To recover a mount that is already dead: `fusermount3 -uz ~/OneDrive`, then
+`systemctl --user reset-failed rclone-onedrive && systemctl --user start rclone-onedrive`.
 
 On 2026-12-15 this fix was found **not installed** (`rclone-sleep@kamal.service`
 not-found), and suspends on 12-14 and 12-15 failed exactly this way; see fix 22.
