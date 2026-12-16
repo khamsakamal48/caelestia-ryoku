@@ -23,7 +23,7 @@ After a Ryoku update changes BarProducts.qml, `ryoku doctor` flags the fork; re-
 `install` to regenerate it from the new shipped file. `uninstall` hands the file
 back to Ryoku (`ryoku reset`).
 """
-import hashlib, json, os, shutil, socket, subprocess, sys, time
+import hashlib, json, os, re, shutil, socket, subprocess, sys, time
 from pathlib import Path
 
 ID = "caelestia"
@@ -139,9 +139,10 @@ def install():
     # (a pinned overlay like Wispr Flow's pill counts on every workspace).
     patch_setting("deckFrostEnabled", False)
 
-    # Older copies are unreferenced now.
+    # Older copies are unreferenced now. Only content-hash dirs are ours;
+    # siblings like fastfetch/ (fastfetch/install.sh) must survive.
     for old in INSTALL_ROOT.iterdir():
-        if old != target:
+        if old != target and re.fullmatch(r"[0-9a-f]{16}(\.tmp)?", old.name):
             shutil.rmtree(old, ignore_errors=True)
     shutil.rmtree(OLD_VIEWS, ignore_errors=True)
     print(f"installed {ID} from {target} ({len(files)} files), was {prev}")
