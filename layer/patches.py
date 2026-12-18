@@ -7,6 +7,13 @@
 # content hash, so every change installs as a new version anyway.
 LAYER_VERSION = "1"
 
+# The two lines between a notification button's fillWidth and its icon, shared
+# by the close and copy buttons; the icon line tells the two apart.
+_NOTIF_BTN_COLOURS = (
+    "                    inactiveColour: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3secondary : Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)\n"
+    "                    inactiveOnColour: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3onSecondary : Colours.palette.m3onSurfaceVariant\n"
+    "                    ")
+
 PATCHES = [
     # ── identity: scheme presets belong to this item, not the official one ──
     ("qml/port/state/SchemePresets.qml",
@@ -145,6 +152,47 @@ PATCHES = [
     ("qml/modules/utilities/cards/Record.qml",
      'text: Tr.tr("Screen recorder")\n                    font: Tokens.font.body.medium\n                    elide: Text.ElideRight\n',
      'text: Tr.tr("Screen recorder")\n                    font: Tokens.font.body.medium\n                    wrapMode: Text.WordWrap\n'),
+
+    # ── notifications: the freedesktop "default" action ──
+    # Apps (kitty, browsers, chat clients) send a "default" action with no
+    # label, meant to run when the notification itself is clicked. The port
+    # drew it as an empty pill and only ran actions on click behind the hidden
+    # notifs.actionOnClick setting. Clicking a popup now runs "default" and
+    # dismisses it; "default" is no longer drawn as a button.
+    ("qml/modules/notifications/Notification.qml",
+     "    readonly property bool hasAppIcon: modelData.appIcon.length > 0\n",
+     "    readonly property bool hasAppIcon: modelData.appIcon.length > 0\n"
+     "    readonly property var defaultAction: modelData.actions.find(a => a.identifier === \"default\") ?? null // kamal\n"
+     "    readonly property var buttonActions: modelData.actions.filter(a => a.identifier !== \"default\") // kamal\n"),
+    ("qml/modules/notifications/Notification.qml",
+     "cursorShape: root.expanded && body.hoveredLink ? Qt.PointingHandCursor : pressed ? Qt.ClosedHandCursor : undefined",
+     "cursorShape: root.expanded && body.hoveredLink ? Qt.PointingHandCursor : pressed ? Qt.ClosedHandCursor : root.defaultAction ? Qt.PointingHandCursor : undefined"),
+    ("qml/modules/notifications/Notification.qml",
+     "        onClicked: event => {\n"
+     "            if (!GlobalConfig.notifs.actionOnClick || event.button !== Qt.LeftButton)\n"
+     "                return;\n",
+     "        onClicked: event => {\n"
+     "            if (event.button !== Qt.LeftButton || Math.abs(root.x) > 0)\n"
+     "                return;\n"
+     "            if (root.defaultAction) {\n"
+     "                root.defaultAction.invoke();\n"
+     "                root.modelData.popup = false;\n"
+     "                return;\n"
+     "            }\n"
+     "            if (!GlobalConfig.notifs.actionOnClick)\n"
+     "                return;\n"),
+    ("qml/modules/notifications/Notification.qml",
+     "                    model: root.modelData.actions\n",
+     "                    model: root.buttonActions\n"),
+    ("qml/modules/notifications/Notification.qml",
+     "fillWidth: root.modelData.actions.length === 0\n" + _NOTIF_BTN_COLOURS + "icon: \"close\"",
+     "fillWidth: root.buttonActions.length === 0\n" + _NOTIF_BTN_COLOURS + "icon: \"close\""),
+    ("qml/modules/notifications/Notification.qml",
+     "fillWidth: root.modelData.actions.length === 0\n" + _NOTIF_BTN_COLOURS + "icon: copyTimer",
+     "fillWidth: root.buttonActions.length === 0\n" + _NOTIF_BTN_COLOURS + "icon: copyTimer"),
+    ("qml/modules/sidebar/NotifActionList.qml",
+     "                    ...(root.notif?.actions ?? []),\n",
+     "                    ...(root.notif?.actions ?? []).filter(a => a.identifier !== \"default\"),\n"),
 
     # ── VPN: openvpn3's browser login returns before the tunnel is up ──
     # Keep polling the status (2 s, up to 90 s) after a successful connect command.
