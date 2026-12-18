@@ -153,6 +153,15 @@ PATCHES = [
      'text: Tr.tr("Screen recorder")\n                    font: Tokens.font.body.medium\n                    elide: Text.ElideRight\n',
      'text: Tr.tr("Screen recorder")\n                    font: Tokens.font.body.medium\n                    wrapMode: Text.WordWrap\n'),
 
+    # ── sidebar: hovering the top-right edge opens it, as 1.x always did ──
+    # The official port defaults this off; Nexus' "Show on hover" still turns it off.
+    # GlobalConfig.qml is generated from the header, so both change together.
+    ("data/source/plugin/Config/sidebarconfig.hpp",
+     "CONFIG_PROPERTY(bool, showOnHover, false)", "CONFIG_PROPERTY(bool, showOnHover, true)"),
+    ("qml/config/GlobalConfig.qml",
+     'property bool showOnHover: root._v(["sidebar", "showOnHover"], false)',
+     'property bool showOnHover: root._v(["sidebar", "showOnHover"], true)'),
+
     # ── notifications: the freedesktop "default" action ──
     # Apps (kitty, browsers, chat clients) send a "default" action with no
     # label, meant to run when the notification itself is clicked. The port
