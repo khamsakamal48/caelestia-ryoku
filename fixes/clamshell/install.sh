@@ -1,23 +1,17 @@
 #!/usr/bin/env bash
 #
-# install.sh -- install the AC-awake ryoku-clamshell wrapper (fixes 2 + 18)
-# the logind drop-in that keeps the login screen awake on AC (fix 19), and the
-# root lid guard that hibernates or powers off a lid-shut laptop on battery
-# whose suspend failed (fix 22).
+# install.sh -- keep a lid-shut laptop running on AC (fixes 2 + 18), the logind
+# drop-in that keeps the login screen awake on AC (fix 19), and the root lid
+# guard that hibernates or powers off a lid-shut laptop on battery whose
+# suspend failed (fix 22).
 #
-# Three places call ryoku-clamshell, and all three must get the wrapper:
-#   1. the ryoku-clamshell.service daemon   -> systemd drop-in (ExecStart)
-#   2. Hyprland's lid binds and `lid sync`  -> PATH set in ~/.config/hypr/user.lua
-#   3. anything else on PATH                -> same PATH entry
-# The wrapper lives in ~/.local/lib/ryoku-fixes/bin, NOT ~/.local/bin: `ryoku
-# doctor` deletes ~/.local/bin files that shadow packaged commands.
-#
-# The user.lua block also checks on every Hyprland start/reload that the
-# wrapper and drop-in still exist, and raises a critical notification if an
-# update removed them.
+# Ryoku 2.x has fixes 2 + 18 built in: `ryoku-power lid set keepRunningOnAc
+# true` (Ryoku Settings > Power > Lid). Unlike the 1.x wrapper it locks the
+# session when the lid shuts; VNC and SSH keep working. This script turns it
+# on and removes the 1.x wrapper, its systemd drop-in and its user.lua block.
 #
 # Usage:
-#   ./install.sh              install or update, then restart the daemon
+#   ./install.sh              install or update
 #   ./install.sh --uninstall  remove everything this script installed
 #
 # Safe to re-run. user.lua is backed up before each change.
@@ -37,44 +31,7 @@ END='-- <<< clamshell-ac-awake <<<'
 say() { printf 'clamshell-fix: %s\n' "$*"; }
 die() { printf 'clamshell-fix: %s\n' "$*" >&2; exit 1; }
 
-strip_block() {
-  awk -v b="$BEGIN" -v e="$END" '
-    $0 == b { skip = 1; next }
-    $0 == e { skip = 0; next }
-    !skip
-  ' "$USER_LUA"
-}
-
-block() {
-  cat <<EOF
-$BEGIN
--- AC-awake clamshell (caelestia-ryoku fixes/clamshell, fixes 2 + 18). Put the
--- wrapper ahead of /usr/bin so Hyprland's lid binds and \`lid sync\` use its
--- policy, and warn loudly if a Ryoku update deleted the wrapper or drop-in.
--- Installed by fixes/clamshell/install.sh; --uninstall removes this block.
-do
-    local home = os.getenv("HOME") or ""
-    local dir = home .. "/.local/lib/ryoku-fixes/bin"
-    local path = os.getenv("PATH") or "/usr/bin"
-    if not (":" .. path .. ":"):find(":" .. dir .. ":", 1, true) then
-        hl.env("PATH", dir .. ":" .. path)
-    end
-    local function missing(p)
-        local f = io.open(p, "r")
-        if f then f:close(); return false end
-        return true
-    end
-    if missing(dir .. "/ryoku-clamshell")
-        or missing(home .. "/.config/systemd/user/ryoku-clamshell.service.d/ac-awake.conf") then
-        hl.exec_cmd("notify-send -u critical 'Clamshell fix missing' "
-            .. "'A docked, lid-shut laptop may suspend. Re-run caelestia-ryoku/fixes/clamshell/install.sh'")
-    end
-end
-$END
-EOF
-}
-
-write_user_lua() {  # <with-block: 0|1>
+strip_write_user_lua() {  # <with-block: 0|1>
   local tmp
   [[ -d ${USER_LUA%/*} ]] || die "${USER_LUA%/*} not found"
   tmp="$(mktemp "${USER_LUA}.XXXXXX")"
@@ -147,31 +104,41 @@ reload() {
   fi
 }
 
-case "${1:-}" in
-  "")
-    grep -qE '^clamshell_wanted\(\)' /usr/bin/ryoku-clamshell \
-      && grep -qE '^disable_internal_panels\(\)' /usr/bin/ryoku-clamshell \
-      && grep -qF 'if [[ ${BASH_SOURCE[0]} == "$0" ]]; then' /usr/bin/ryoku-clamshell \
-      || die "/usr/bin/ryoku-clamshell changed shape; port the wrapper by hand (see README fix 18)"
-    install -Dm755 "$HERE/ryoku-clamshell" "$WRAPPER"
-    install -Dm644 "$HERE/ac-awake.conf" "$DROPIN"
-    # The first install lived in ~/.local/bin; ryoku doctor deletes it there.
-    rm -f -- "$HOME/.local/bin/ryoku-clamshell"
-    write_user_lua 1
-    reload
-    install_logind
-    install_guard
-    say "installed: $WRAPPER, $DROPIN, user.lua block, $LOGIND_DROPIN, $GUARD_UNIT"
-    ;;
-  --uninstall)
+# The 1.x wrapper (fixes 2 + 18 before Ryoku had keepRunningOnAc).
+remove_wrapper() {
+  local changed=0
+  if [[ -e $WRAPPER || -e $DROPIN ]]; then
     rm -f -- "$WRAPPER" "$DROPIN"
     rmdir -- "$DROPIN_DIR" "$BIN_DIR" 2>/dev/null || true
-    [[ -f $USER_LUA ]] && grep -Fxq -- "$BEGIN" "$USER_LUA" && write_user_lua 0
+    changed=1
+  fi
+  if [[ -f $USER_LUA ]] && grep -Fxq -- "$BEGIN" "$USER_LUA"; then
+    write_user_lua 0
+    changed=1
+  fi
+  if ((changed)); then
     reload
+    say "removed the 1.x ryoku-clamshell wrapper, drop-in and user.lua block"
+  fi
+}
+
+case "${1:-}" in
+  "")
+    command -v ryoku-power >/dev/null || die "ryoku-power not found: Ryoku 2.x is required"
+    remove_wrapper
+    ryoku-power lid set keepRunningOnAc true >/dev/null
+    say "lid: $(ryoku-power lid get)"
+    install_logind
+    install_guard
+    say "installed: keepRunningOnAc, $LOGIND_DROPIN, $GUARD_UNIT"
+    ;;
+  --uninstall)
+    remove_wrapper
+    ryoku-power lid set keepRunningOnAc false >/dev/null || true
     uninstall_logind
     uninstall_guard
-    say "removed; stock ryoku-clamshell policy is back"
+    say "removed; Ryoku's stock lid policy is back"
     ;;
-  -h|--help) sed -n '2,22p' "$0" ;;
+  -h|--help) sed -n '2,17p' "$0" ;;
   *) die "unknown option: $1" ;;
 esac

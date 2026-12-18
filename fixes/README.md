@@ -1,88 +1,54 @@
 # Machine fixes
 
-Fixes for problems hit on this laptop under Ryoku (Arch, Hyprland 0.56,
-October 2026). They are **not** installed by `install.sh`: after a fresh
-Ryoku install, check each symptom first and apply only the fixes that are
-still needed. A new Ryoku release (or the Fedora edition) may have fixed the
-problem, or changed the files a fix hooks into.
+Fixes for problems hit on this laptop under Ryoku (Arch, Hyprland). They are
+**not** installed by `install.sh`: after a fresh Ryoku install, check each
+symptom first and apply only the fixes that are still needed. A new Ryoku
+release may have fixed the problem, or changed the files a fix hooks into.
 
-| Fix | Symptom | Files |
-|-----|---------|-------|
-| [Conda guard](#1-conda-guard) | Clamshell daemon dead, lock screen loops, D-Bus tools fail in the session | `fish/conda-interactive-guard.fish` |
-| [AC-awake clamshell](#2-ac-awake-clamshell) | Lid shut on AC with no monitor: laptop locks/suspends, VNC re-locks every ~2s | `clamshell/ryoku-clamshell`, `clamshell/ac-awake.conf` |
-| [Panel off in clamshell](#3-panel-off-in-clamshell) | Lid shut with external monitor: panel stays on, external display lags/flickers | `clamshell/fix-clamshell.sh` |
-| [wayvnc autostart](#4-wayvnc-autostart) | No VNC server after login | `hypr/user-blocks.lua` (wayvnc) |
-| [Wispr Flow](#5-wispr-flow) | No tray icon; ghost frosted panel that eats clicks | `hypr/user-blocks.lua` (wispr-flow) |
-| [Mac Command as Super over VNC](#6-mac-command-as-super-over-vnc) | From macOS Screen Sharing, ⌘ does nothing as Super | `xkb/rules/macvnc`, `xkb/symbols/macvnc_pc`, `hypr/user-blocks.lua` (wayvnc) |
-| [Wallpaper socket crash](#7-wallpaper-socket-crash) | "Quickshell has crashed" dialog at login or after `ryoku update` | `quickshell/wallpaper-socket-crash.patch` |
-| [Tray icons](#8-tray-icons) | Blurry full-colour app icons (Slack, Teams, Rusty Teams, Wispr Flow, ZapFast) in the bar tray | `tray-icons/apply.sh`, `tray-icons/icons/` |
-| [rclone sleep](#9-rclone-sleep) | Lid shut, then on open: black screen with only a cursor, or a frozen lock screen | `sleep/rclone-sleep@.service`, `sleep/rclone-{gdrive,onedrive}.service`, `sleep/dario-backup-sleep.conf` |
-| [Ryo app windows](#10-ryo-app-windows) | Ryoku Settings opens over the bar; Ryoport's SSH terminal and other Ryo apps open as small floating windows outside the gaps | `hypr/user-blocks.lua` (ryo-apps-tile) |
-| [Clipboard in RDP/VM](#11-clipboard-in-rdpvm) | Ctrl+C in a Windows RDP/VM window needs 2-3 tries; Ctrl+X loses the text | `clipboard/wl-clip-persist` |
-| [Wallpaper auto-rotate](#12-wallpaper-auto-rotate) | Auto-rotate in the wallpaper picker is clicked, but the wallpaper never changes | `wallpaper/restart-rotation.sh`, `wallpaper/rotation-watchdog.{sh,service,timer}` |
-| [Theme stuck on dark](#13-theme-stuck-on-dark) | Shell stays dark in daytime; light mode and the sunrise/sunset Variant do nothing | none (settings only) |
-| [Mirror breaks clamshell](#14-mirror-breaks-clamshell) | Lid shut with HDMI and power: external monitor is black with flickering text at the bottom | none (`ryoku-monitor` only) |
-| [OpenSSH server](#15-openssh-server) | No SSH access to the laptop; the one-line setup fails in fish | `ssh/setup-sshd.sh` |
-| [Docked laptop suspends](#16-docked-laptop-suspends) | Lid shut with HDMI and power: works, then goes unreachable about 30 minutes later; black screen on opening the lid | none (`ryoku-power` only) |
-| [Black lock after display sleep](#17-black-lock-after-display-sleep) | Lid shut with HDMI: after the monitor sleeps or switches input while locked, HDMI and VNC are black and ignore clicks | `lock/lock-surface-watchdog.{sh,service}` |
-| [Docked suspend on monitor sleep](#18-docked-suspend-on-monitor-sleep) | Lid shut with HDMI and power: unreachable over SSH/VNC after the screens turn off; on opening the lid the panel is black with only a cursor | `clamshell/install.sh`, `lock/lock-surface-watchdog.sh` |
-| [Kitty stays dark](#20-kitty-stays-dark) | Kitty turns light when Ryoku is in light mode | `kitty/install.sh`, `kitty/kitty-dark.{sh,path,service}` |
-| [Files in OpenXplorer](#21-files-in-openxplorer) | RyoVM's server FILES button opens Nautilus (Home) instead of the default file manager; sftp links and Caelestia's recording folder button ignore it too; OpenXplorer "doesn't open" because it reuses a window on another workspace, or can't mount a password sftp server | `openxplorer/openxplorer-window`, `quickshell/ryovm-files-apply.sh`, `quickshell/ryovm-files-default-fm.patch` |
-| [Lid shut in a bag stays awake](#22-lid-shut-in-a-bag-stays-awake) | Lid shut on battery (Keep Awake or not), laptop goes in the bag and runs hot for hours | `clamshell/ryoku-lid-guard`, `clamshell/ryoku-lid-guard@.service`, `sleep/dario-backup-sleep.conf` |
+**Ryoku 2.0 (2026-12-18).** Every fix was re-checked against Ryoku 2.0.1
+(Hyprland 0.57). The status column says what to do on 2.x. Fixes 1 (conda
+guard), 7 (wallpaper socket crash), 10 (Ryo app windows), 13 (theme stuck on
+dark) and 14 (mirror breaks clamshell) are gone: 2.0 fixed them, removed what
+they patched, or they were one-off. Their numbers are kept so the
+cross-references below still hold.
 
-Apply them in this order: fix 1 was the root cause behind most of the rest.
-
-## 1. Conda guard
-
-**Root cause.** SDDM starts the desktop through `fish -l`. `conda init` adds
-an unguarded hook to `~/.config/fish/config.fish`, so conda's `bin/` landed
-ahead of `/usr/bin` for Hyprland and every session service. Conda ships its
-own `dbus-monitor`, which cannot find the system bus, so `ryoku-clamshell`
-timed out waiting for login1 and never started.
-
-**Check.** Only needed if conda (miniconda/anaconda) is installed. From a
-terminal inside the session:
-
-```sh
-systemctl --user show-environment | grep -i conda   # any output = affected
-systemctl --user status ryoku-clamshell             # failed = affected
-```
-
-**Apply.** Wrap the `# >>> conda initialize >>>` block in
-`~/.config/fish/config.fish` in `if status is-interactive` ... `end`, as in
-`fish/conda-interactive-guard.fish`. Re-running `conda init` rewrites the
-inner block but keeps the guard. Log out and back in.
+| Fix | Symptom | 2.0 status | Files |
+|-----|---------|------------|-------|
+| [AC-awake clamshell](#2-ac-awake-clamshell) | Lid shut on AC with no monitor: laptop locks/suspends, VNC re-locks | **Built in**: `ryoku-power lid set keepRunningOnAc true` (via `clamshell/install.sh`) | `clamshell/install.sh` |
+| [Panel off in clamshell](#3-panel-off-in-clamshell) | Lid shut with external monitor: panel stays on, external display lags/flickers | **Test first**: 2.0's `lid.lua` may handle it | `clamshell/fix-clamshell.sh` |
+| [wayvnc autostart](#4-wayvnc-autostart) | No VNC server after login | Keep (runs as user services) | `hypr/user-blocks.lua` (wayvnc) |
+| [Wispr Flow](#5-wispr-flow) | No tray icon; ghost frosted panel that eats clicks | Keep | `hypr/user-blocks.lua` (wispr-flow) |
+| [Mac Command as Super over VNC](#6-mac-command-as-super-over-vnc) | From macOS Screen Sharing, ⌘ does nothing as Super | Optional (not installed) | `xkb/rules/macvnc`, `xkb/symbols/macvnc_pc` |
+| [Tray icons](#8-tray-icons) | Blurry full-colour app icons in the bar tray | Keep (settings now in `~/.config/ryoku/caelestia`) | `tray-icons/apply.sh`, `tray-icons/icons/` |
+| [rclone sleep](#9-rclone-sleep) | Lid shut, then on open: black screen with a cursor, or a frozen lock screen | Keep | `sleep/` |
+| [Clipboard in RDP/VM](#11-clipboard-in-rdpvm) | Ctrl+C in a Windows RDP/VM window needs 2-3 tries | **Test first**: it shadows a packaged binary | `clipboard/wl-clip-persist` |
+| [Wallpaper auto-rotate](#12-wallpaper-auto-rotate) | Auto-rotate is on, but the wallpaper never changes | Keep | `wallpaper/` |
+| [OpenSSH server](#15-openssh-server) | No SSH access to the laptop | Keep | `ssh/setup-sshd.sh` |
+| [Docked laptop suspends](#16-docked-laptop-suspends) | Docked laptop goes unreachable after ~30 minutes | Keep (`ac.suspendSec 0` survived) | none (`ryoku-power` only) |
+| [Black lock after display sleep](#17-black-lock-after-display-sleep) | Docked and locked: after monitor sleep, HDMI and VNC are black | **Test first**: 2.0 restores lock surfaces itself | `lock/lock-surface-watchdog.{sh,service}` |
+| [Docked suspend on monitor sleep](#18-docked-suspend-on-monitor-sleep) | Docked: unreachable after the screens turn off | **Built in** (as fix 2) | `clamshell/install.sh` |
+| [Lid suspends on the login screen](#19-lid-suspends-on-the-login-screen) | Lid shut on AC at the login screen suspends | Keep | `clamshell/logind-ac-awake.conf` |
+| [Kitty stays dark](#20-kitty-stays-dark) | Kitty turns light when Ryoku is in light mode | Keep | `kitty/` |
+| [Files in OpenXplorer](#21-files-in-openxplorer) | sftp links and Caelestia's recording folder button ignore the default file manager | Keep (RyoVM part dropped: RyoVM is gone in 2.0) | `openxplorer/openxplorer-window` |
+| [Lid shut in a bag stays awake](#22-lid-shut-in-a-bag-stays-awake) | Lid shut on battery, laptop runs hot in the bag | Keep | `clamshell/ryoku-lid-guard`, `clamshell/ryoku-lid-guard@.service` |
 
 ## 2. AC-awake clamshell
 
-**Problem.** Stock `ryoku-clamshell` keeps the laptop awake with the lid shut
-only on AC **and** with an external display. Otherwise every close path (the
-lid bind, `lid sync` on each config reload, the daemon) runs lock-and-suspend,
-so headless use over VNC re-locked every ~2s after unlocking. The wrapper
-changes the policy to "on AC" alone, and only turns off the laptop panel when
-an external display exists to take over. With no output left, wayvnc exits and
-reopening the lid brings the panel back at the wrong scale. On battery it still
-locks and suspends.
+**Problem.** Stock Ryoku keeps a lid-shut laptop awake only on AC **and** with
+an external display, so headless use over VNC locked and suspended.
 
-**Check.** The wrapper sources `/usr/bin/ryoku-clamshell` and overrides
-`clamshell_wanted` and `disable_internal_panels`, and repeats its command
-dispatch. Before applying on a new release, confirm those still exist:
+**Ryoku 2.x.** This is now a Ryoku setting: `keepRunningOnAc` (Ryoku Settings
+> Power > Lid, or `ryoku-power lid`). With it on, a lid shut on AC never
+suspends, whatever the monitor's hot-plug line says (fix 18). Unlike the 1.x
+wrapper it **locks** the session when the lid shuts; VNC and SSH keep working,
+unlock over VNC as usual. On battery it still locks and suspends.
 
-```sh
-grep -nE '^(clamshell_wanted|disable_internal_panels|on_ac|external_connected|run_daemon|cmd_lid)\(\)' /usr/bin/ryoku-clamshell
-sed -n '/^  case "\$cmd" in/,/^  esac/p' /usr/bin/ryoku-clamshell   # compare with the wrapper's case block
-```
+**Check.** `ryoku-power lid get` prints `"keepRunningOnAc":true`.
 
-If they are renamed or the dispatch differs, port the two overrides by hand.
-`install.sh` refuses to run if the overridden functions are gone.
-
-**Apply.** See fix 18: the first install (wrapper in `~/.local/bin`) was
-deleted by `ryoku doctor` during the 2026-11-07 update, so the wrapper now
-lives in `~/.local/lib/ryoku-fixes/bin` and `install.sh` wires it up:
-
-```sh
-bash fixes/clamshell/install.sh
-```
+**Apply.** `bash fixes/clamshell/install.sh` turns it on, removes the 1.x
+wrapper (`~/.local/lib/ryoku-fixes/bin/ryoku-clamshell`), its
+`ryoku-clamshell.service.d/ac-awake.conf` drop-in and its
+`clamshell-ac-awake` block in `user.lua`, and installs fixes 19 and 22.
 
 **Undo.** `bash fixes/clamshell/install.sh --uninstall`.
 
@@ -163,40 +129,6 @@ before installing.
 **Undo.** Delete both xkb files and drop `XKB_DEFAULT_RULES=macvnc` from the
 wayvnc block.
 
-## 7. Wallpaper socket crash
-
-**Problem.** Ryoku's `modules/wallpaper/Wallpaper.qml` sets
-`connected = false` inside the ryogami `Socket`'s `onError` handler. When
-ryogami restarts (login, or an update restarting session daemons), the
-socket gets `PeerClosedError`. Setting `connected = false` there frees the
-`QLocalSocket` while Quickshell 0.3.2's `Socket::onSocketError` is still
-running. It then calls `deleteLater()` on null and the shell segfaults.
-The log shows `QObject::disconnect: Unexpected nullptr parameter` right
-before the crash. The patch defers the disconnect with `Qt.callLater`.
-
-**Check.**
-
-```sh
-grep -n -A2 'onError' /usr/share/ryoku/config/quickshell/shell/modules/wallpaper/Wallpaper.qml
-```
-
-`connected = false` directly under `onError: {` means the bug is still
-there. Also check the Quickshell version: a release newer than 0.3.2 may
-null-check the socket in `onSocketError`.
-
-**Apply.** Fork the file into the overlay so updates keep it, then patch
-both the fork and the live copy. Quickshell reloads the shell by itself.
-
-```sh
-d=~/.config/ryoku/user_edits/quickshell/shell/modules/wallpaper
-install -Dm644 /usr/share/ryoku/config/quickshell/shell/modules/wallpaper/Wallpaper.qml $d/Wallpaper.qml
-patch -d ~/.config/ryoku/user_edits/quickshell/shell -p1 < fixes/quickshell/wallpaper-socket-crash.patch
-cp $d/Wallpaper.qml ~/.config/quickshell/shell/modules/wallpaper/Wallpaper.qml
-systemctl --user restart ryogami   # the shell must stay up
-```
-
-**Undo.** `ryoku reset ~/.config/quickshell/shell/modules/wallpaper/Wallpaper.qml`.
-
 ## 8. Tray icons
 
 **Problem.** Electron apps (Slack, Teams for Linux, Wispr Flow) send their tray icon as a tiny
@@ -206,8 +138,8 @@ theme glyphs.
 
 **Fix.** `tray-icons/icons/` holds one single-colour glyph per app, named
 after the tray item's Id. `apply.sh` copies them to
-`~/.config/caelestia/assets/tray-icons/` and adds a `bar.tray.iconSubs`
-entry per Id to `~/.config/caelestia/shell.json`. Caelestia tints the glyph
+`~/.config/ryoku/caelestia/assets/tray-icons/` and adds a `bar.tray.iconSubs`
+entry per Id to `~/.config/ryoku/caelestia/shell.json`. Caelestia tints the glyph
 with the theme, and app updates do not touch either file. It asks before
 changing anything (`-y` skips the question) and is safe to re-run.
 
@@ -294,41 +226,6 @@ not-found), and suspends on 12-14 and 12-15 failed exactly this way; see fix 22.
 
 **Undo.** `sudo systemctl disable rclone-sleep@$USER.service` and delete the unit;
 delete `/etc/systemd/system/dario-backup.service.d/sleep.conf`.
-
-## 10. Ryo app windows
-
-**Problem.** Ryoku's shipped `~/.config/hypr/modules/window_rules.lua` floats
-its own apps at fixed sizes: Ryoku Settings (`Super+,`) at 99% x 96% of the
-monitor, which covers the Caelestia bar and border, and Ryoport's SSH terminal
-(`kitty --class ryoport-ssh`), Ryostore, ryovm and Welcome at small centred
-sizes. Floating windows skip the tiling layout, so they get neither the gaps
-nor the space the bar reserves.
-
-**Fix.** The block in `user.lua` (loaded last, never touched by updates) tiles
-the terminal-class windows (`dev.ryoku.ryoport_ssh`, `ryostore`, `ryoku-rashin-setup`).
-The Quickshell apps cannot tile: each sets a `minimumSize` of 980-1180px, and
-Hyprland keeps them floating even when asked to tile. They stay floating,
-sized to the area a tiled window gets (`monitor_w - 110` x `monitor_h - 60`)
-and centred inside the reserved area. Ryoku Settings caps its own height at
-`(monitor_h - 56) * 0.99`, so it ends up 6px shorter than a tile.
-
-**Check.** Open Ryoku Settings and a Ryoport SSH session, then compare them
-with a normal tiled window in `hyprctl clients`. On this laptop (1920x1080,
-gaps 18, border 2, bar reserving 60/10/10/10) a tile is 1810x1020 at (80,30).
-
-**Apply.** Copy the `ryo-apps-tile` block from `hypr/user-blocks.lua` into
-`~/.config/hypr/user.lua` and run `hyprctl reload`. Rules apply when a window
-opens, so close and reopen the app (for the hub, make sure the `qs -c hub`
-process has exited). If the bar width, `gaps_out` or `border_size` changes,
-recompute the 110/60 margins. If an app floats at the wrong size after a Ryoku
-update, Ryoku renamed its class or title: check `hyprctl clients` and update
-the match.
-
-**Ryoport workspaces.** The `ryoport-workspaces` block in `hypr/user-blocks.lua`
-tiles Ryoport's SPICE/VNC/RDP windows and SSH terminals (Ryoku now names the SSH
-class `dev.ryoku.ryoport_ssh`). A machine display opens on a fresh workspace and
-switches to it; an SSH terminal joins the workspace of an open machine window,
-else takes a fresh one. Copy it into `~/.config/hypr/user.lua` and `hyprctl reload`.
 
 ## 11. Clipboard in RDP/VM
 
@@ -451,103 +348,6 @@ likely. If rotation stops on its own, use the **Rotate automatically** setting,
 not the button.
 
 **Undo.** Turn off **Rotate automatically**, or click the button again.
-
-## 13. Theme stuck on dark
-
-**Problem.** The wallpaper picker's **Theme** tab offers **Smart** as the
-**Colour character** (`schemeType: scheme-smart` in
-`~/.config/ryoku/matugen.json`). matugen 4.2.0 supports it, but the Ryoku
-shell's own paint worker only knows the other nine scheme types. Every
-repaint then fails, so `~/.cache/ryoku/colors.json` stops changing and the
-shell keeps its last palette. Light mode, the moon button in the picker and
-**Variant: Sun (follows sunrise/sunset)** all save correctly but have no
-effect. Seen 2026-10-30: dark at 11:30 am, last palette written at 00:42 the
-night before.
-
-**Check.**
-
-```sh
-journalctl --user -u ryoku-shell --since today | grep 'unknown schemeType'
-jq -c '{mode,schemeType}' ~/.config/ryoku/matugen.json
-```
-
-`paintWorker matugen: unknown schemeType "scheme-smart"` means this fix
-applies. A newer Ryoku release may add Smart to the shell: check
-`grep -q scheme-smart $(command -v ryoku-shell) && echo supported || echo unsupported`.
-
-**Apply.** `matugen.json` is a Ryoku store (`ryoku owner`), so use the GUI.
-In the wallpaper picker (Super+W), click the gear icon and open **Theme**:
-
-- set **Colour character** to anything but **Smart** (Vibrant was used here;
-  Tonal spot is matugen's default)
-- set **Variant** to **Sun (follows sunrise/sunset)**, or to **Light** or
-  **Dark**
-
-The palette repaints within a second or two. After the change here,
-`colors.json` was rewritten with a light background (`#fbfbe4`) and the
-error stopped.
-
-**Not verified.** Whether **Variant: Smart** (`mode: smart`) has the same
-problem, and whether **Sun** switches at the right times for the saved
-location (`general.locale`).
-
-**Undo.** Pick another Colour character or Variant in the same tab.
-
-## 14. Mirror breaks clamshell
-
-**Problem.** With HDMI and power connected and the lid shut, the external
-monitor (BenQ GW2490) showed only a black screen with flickering text at the
-bottom. The saved display layout had HDMI-A-1 set to **mirror** the laptop
-panel (`mirror = "eDP-1"` in `~/.config/hypr/monitors.lua` and
-`~/.config/ryoku/monitors-applied.json`). Super+P (`ryoku-monitor toggle`)
-saves mirroring, and every hotplug calls the saved layout back. Closing the lid
-turns eDP-1 off, so the monitor mirrors a display that is off. Hyprland then
-turns eDP-1 back on so the mirror has a source, the lid handling (fix 3 and
-`ryoku-clamshell`) turns it off again, and they keep fighting. On 2026-10-31
-the Hyprland log showed `eDP-1 enabledState changed` 2,568 times in one
-session, and `ryoku-shell` crashed with "The Wayland connection experienced a
-fatal error". Mirroring and clamshell cannot work together.
-
-**Check.**
-
-```sh
-grep -n 'mirror' ~/.config/hypr/monitors.lua
-jq -c '.monitors[] | {output, mirror}' ~/.config/ryoku/monitors-applied.json
-grep -c 'eDP-1 enabledState changed' "$(ls -t $XDG_RUNTIME_DIR/hypr/*/hyprland.log | head -1)"
-```
-
-A `mirror = "eDP-1"` on the external output means this fix applies. A count
-in the hundreds or thousands confirms the panel is switching on and off.
-
-**Apply.** Both files belong to `ryoku-monitor`, so change them through it
-(or Ryoku Hub > Displays, Super+comma). Back up first, then extend:
-
-```sh
-mkdir -p ~/.config/ryoku/backup-mirror && cp ~/.config/ryoku/monitors-applied.json ~/.config/hypr/monitors.lua ~/.config/ryoku/backup-mirror/
-ryoku-monitor extend
-```
-
-`extend` clears the mirror, but it also re-runs the DPI pass and deletes the
-saved layout. Here it moved the laptop panel from scale 1 to 1.5. To put the
-panel back at 1x and save a layout with no mirror:
-
-```sh
-ryoku-monitor apply '[{"output":"eDP-1","mode":"1920x1080@60.00","position":"0x0","scale":1,"transform":0,"vrr":0,"mirror":"","cm":"srgb","sdrbrightness":1,"disabled":false}]'
-hyprctl monitors -j | jq '.[] | {name, scale, mirrorOf}'
-```
-
-`mirrorOf` should be `"none"`. The next time the monitor is plugged in, it
-comes up as a separate display to the right of the panel. Don't press Super+P
-while docked: it turns mirroring back on.
-
-**Not verified.** Applied on 2026-10-31 with the monitor unplugged, so a lid
-close with HDMI connected is still untested. The fix 3 block in `user.lua`
-was written for Hyprland 0.56, and this laptop is now on 0.57. If the panel
-still flickers when docked without mirroring, test without that block
-(`fix-clamshell.sh --uninstall`).
-
-**Undo.** Copy the two backed-up files back, then `hyprctl reload`, or press
-Super+P with the monitor connected.
 
 ## 15. OpenSSH server
 
@@ -712,24 +512,11 @@ systemctl --user cat ryoku-clamshell | grep ExecStart   # /usr/bin/... = fix 2/1
 
 **Apply.**
 
-1. Clamshell policy (fix 2, made durable):
+1. Clamshell policy: on Ryoku 2.x this is the built-in `keepRunningOnAc`
+   (fix 2). `bash fixes/clamshell/install.sh` turns it on. The 1.x wrapper
+   described below is history.
 
-   ```sh
-   bash fixes/clamshell/install.sh
-   ```
-
-   This installs the wrapper to `~/.local/lib/ryoku-fixes/bin/ryoku-clamshell`
-   (out of `ryoku doctor`'s reach) and the `ac-awake.conf` drop-in for the
-   daemon. It also adds a `clamshell-ac-awake` block to
-   `~/.config/hypr/user.lua` that puts that directory first in Hyprland's
-   PATH, so the lid binds and `lid sync` (run on every config reload) use the
-   same policy. On every Hyprland start or reload the block checks that the
-   wrapper and drop-in still exist, and raises a critical notification if an
-   update removed them. With the fix, a lid shut on AC never suspends, whatever
-   the monitor's hot-plug line says. On battery, or when AC is unplugged with
-   the lid shut, the laptop still locks and suspends.
-
-2. Lock surfaces (fix 17, extended): `lock-surface-watchdog.sh` now also
+   2. Lock surfaces (fix 17, extended): `lock-surface-watchdog.sh` now also
    captures each live output with `grim` while locked. An output whose frame
    is exactly black on two captures 5 s apart has no lock surface (every lock
    theme draws text), so the watchdog restarts the client. Restarts are limited
@@ -796,8 +583,8 @@ refuses to overwrite a `user.conf` it did not write.
 
 **Problem.** OpenXplorer (Flatpak `io.winspace.Development`) is the default
 file manager for `inode/directory`, but several entry points bypass that
-default. RyoVM's server FILES button runs `nautilus sftp://…` directly
-(`ryovm/Singletons/Remotes.qml`, `openFiles`). No app is set for
+default. (Ryoku 1.x's RyoVM FILES button ran Nautilus directly; RyoVM is gone
+in 2.0. 2.0's recorder popout still opens Nautilus, which is not patched.) No app is set for
 `x-scheme-handler/sftp`, so `xdg-open sftp://…` has nowhere to go. Caelestia's
 recording folder button uses `general.apps.explorer`, which defaults to
 Thunar, and Thunar isn't installed.
@@ -805,12 +592,10 @@ Thunar, and Thunar isn't installed.
 **Check.**
 
 ```sh
-grep -n '"nautilus", "sftp://"' /usr/share/ryoku/config/quickshell/ryovm/Singletons/Remotes.qml
 xdg-mime query default x-scheme-handler/sftp
 ```
 
-A match from the first command, or an empty second line, means the fix is
-needed.
+An empty line means the fix is needed.
 
 **Apply.**
 
@@ -821,10 +606,9 @@ sed '0,/^Exec=/s|^Exec=.*|Exec='"$HOME"'/.local/bin/openxplorer-window %U|' \
     > ~/.local/share/applications/io.winspace.Development.desktop
 xdg-mime default io.winspace.Development.desktop inode/directory inode/mount-point \
     x-scheme-handler/sftp x-scheme-handler/ftp x-scheme-handler/smb
-bash fixes/quickshell/ryovm-files-apply.sh
 ryoku-hub desktop save "$(ryoku-hub desktop get | jq -c --arg c "$HOME/.local/bin/openxplorer-window" '.desktop.apps.files = $c')"
 jq --arg c "$HOME/.local/bin/openxplorer-window" '.general.apps.explorer = [$c]' \
-    ~/.config/caelestia/shell.json > /tmp/shell.json && mv /tmp/shell.json ~/.config/caelestia/shell.json
+    ~/.config/ryoku/caelestia/shell.json > /tmp/shell.json && mv /tmp/shell.json ~/.config/ryoku/caelestia/shell.json
 ```
 
 **Why a launcher.** A second launch of OpenXplorer hands its location to the
@@ -853,21 +637,10 @@ and fails with "Timed out when logging in" after about 40s. Before mounting,
 the launcher kills gvfs ssh processes for the host whose parent is no longer
 `gvfsd-sftp`.
 
-The `ryovm-files-apply.sh` script regenerates a `user_edits` fork of
-`Remotes.qml` from the shipped file and changes `nautilus` to `xdg-open`, so
-FILES follows the sftp default. The launcher mounts the location before OpenXplorer opens it. Re-run the script after a Ryoku update that changes
-`Remotes.qml`; it exits early if the shipped file no longer hardcodes Nautilus.
-Then reopen RyoVM.
-
 OpenXplorer already owns `org.freedesktop.FileManager1`, so "show in folder"
 from browsers and other apps lands there.
 
-A server whose key is set only on its `~/.ssh/config` alias still fails with
-"Permission denied" when FILES runs, in any file manager. RyoVM passes the
-host's IP, and the alias's `IdentityFile` doesn't apply to it. Add the IP to
-that `Host` line, e.g. `Host AWS_Server 35.154.33.183`.
-
-**Undo.** `bash fixes/quickshell/ryovm-files-apply.sh --uninstall`, delete
+**Undo.** Delete
 `~/.local/share/applications/io.winspace.Development.desktop` and
 `~/.local/bin/openxplorer-window`, restore `~/.config/mimeapps.list`, drop
 `general.apps.explorer` from `shell.json`, and pick another Files app in

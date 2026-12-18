@@ -3,7 +3,7 @@
 #
 # Each file in icons/ is named after the tray item's StatusNotifierItem Id
 # (e.g. Slack_status_icon_1.svg). The file is copied to
-# ~/.config/caelestia/assets/tray-icons/ and wired up through Caelestia's
+# ~/.config/ryoku/caelestia/assets/tray-icons/ and wired up through Caelestia's
 # bar.tray.iconSubs, so app updates, which only change the app's own icon,
 # leave it alone. Safe to re-run: existing entries for the same Id are replaced.
 #
@@ -13,8 +13,8 @@ set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
-ASSETS=$CONFIG/caelestia/assets/tray-icons
-SHELL_JSON=$CONFIG/caelestia/shell.json
+ASSETS=$CONFIG/ryoku/caelestia/assets/tray-icons
+SHELL_JSON=$CONFIG/ryoku/caelestia/shell.json
 
 [[ -f $SHELL_JSON ]] || { echo "error: $SHELL_JSON missing: install Caelestia first (./install.sh)" >&2; exit 1; }
 

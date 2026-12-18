@@ -49,7 +49,7 @@ if [[ ${1:-} == --uninstall ]]; then
         sudo plymouth-set-default-theme "$BASE"
         sudo limine-mkinitcpio
     fi
-    sudo rm -rf "${THEMES:?}/$THEME"
+    sudo rm -rf "${THEMES:?}/$THEME" /etc/pacman.d/hooks/zz-kamal-plymouth.hook /usr/local/lib/kamal/plymouth-reassert
     echo "removed: Ryoku's own wordmark is back (boot splash and shell reload)"
     exit 0
 fi
@@ -71,6 +71,14 @@ fi
 if [[ ! -d $THEMES/$BASE ]]; then
     warn "$THEMES/$BASE not found; skipping the boot splash"
     exit 0
+fi
+# Ryoku's upgrade scriptlet (ryoku-boot-apply) resets the splash to `ryoku`
+# every update; this pacman hook puts ryoku-kamal back afterwards.
+if ! cmp -s "$HERE/zz-kamal-plymouth.hook" /etc/pacman.d/hooks/zz-kamal-plymouth.hook \
+   || ! cmp -s "$HERE/reassert.sh" /usr/local/lib/kamal/plymouth-reassert; then
+    sudo install -Dm644 "$HERE/zz-kamal-plymouth.hook" /etc/pacman.d/hooks/zz-kamal-plymouth.hook
+    sudo install -Dm755 "$HERE/reassert.sh" /usr/local/lib/kamal/plymouth-reassert
+    echo "installed the pacman hook that keeps the KAMAL splash across Ryoku updates"
 fi
 # Build the theme from Ryoku's current one so its script updates carry over.
 stage=$(mktemp -d)

@@ -1,0 +1,14 @@
+# Keep the KAMAL boot splash across Ryoku updates (caelestia-ryoku wordmark/).
+# ryoku-desktop's scriptlet resets Plymouth to `ryoku`; PostTransaction hooks
+# run after every scriptlet, so this puts ryoku-kamal back.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = ryoku-desktop
+Target = plymouth
+
+[Action]
+Description = Restoring the KAMAL boot splash...
+When = PostTransaction
+Exec = /usr/local/lib/kamal/plymouth-reassert

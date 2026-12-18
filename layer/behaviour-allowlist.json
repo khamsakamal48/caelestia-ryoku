@@ -1,0 +1,26 @@
+[
+  {
+    "check": "compositor",
+    "file": "qml/kamal/services/Breaks.qml",
+    "key": "hyprland",
+    "reason": "Enters and leaves the caelestia-break submap that ~/.config/hypr/user.lua defines; gated on HYPRLAND_INSTANCE_SIGNATURE, a no-op elsewhere."
+  },
+  {
+    "check": "compositor",
+    "file": "qml/kamal/services/Displays.qml",
+    "key": "hyprland",
+    "reason": "Reads exact refresh rates for the display toggles from hyprctl beside ryoku-monitor; run only when the utilities panel shows or a monitor is added."
+  },
+  {
+    "check": "timer",
+    "file": "qml/kamal/services/AiUsage.qml",
+    "key": "Timer@1",
+    "reason": "A 30 s clock for the reset countdowns; it only assigns a number."
+  },
+  {
+    "check": "timer",
+    "file": "qml/kamal/services/Breaks.qml",
+    "key": "Timer@2",
+    "reason": "The break reminders' active-time clock: it must count while nothing is shown, which is the point of a reminder. 1 Hz, arithmetic only."
+  }
+]
