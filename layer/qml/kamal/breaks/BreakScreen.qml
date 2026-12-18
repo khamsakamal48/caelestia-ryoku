@@ -1,19 +1,22 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import shell.services as R
 import Caelestia.Config
 import Caelestia.I18n
 import "../../components"
 import "../../components/controls"
+import "../../port/multimedia"
 import "../../services"
 import "../services"
 
 // The break itself, on every screen: a full-screen cover over the desktop
-// (near opaque for a movement break, so nothing on screen shows while you are
-// away) with a countdown ring in Caelestia's look. Takes all input; the
+// (the wallpaper, blurred and dimmed, so it is never a white flash in light
+// mode and nothing on screen shows while you are away) with a countdown ring in Caelestia's look. Takes all input; the
 // shortcuts underneath are held off by Breaks' submap once the break commits.
 // Committed, it is an away sign for whoever passes ("Kamal is on a break,
 // back in about 4 min") and any key or click locks the session.
@@ -24,6 +27,11 @@ PanelWindow {
     readonly property bool eyes: Breaks.kind === "eyes"
     readonly property bool away: Breaks.committed
     readonly property string firstName: Account.firstName
+    // Light-on-dark in both themes: the cover is always a dimmed wallpaper.
+    readonly property color fg: "#F4F4F6"
+    readonly property color fgBody: Qt.alpha(fg, 0.78)
+    readonly property color fgCaption: Qt.alpha(fg, 0.6)
+    readonly property color accent: Breaks.committed ? Colours.palette.m3tertiaryFixedDim : Colours.palette.m3primaryFixedDim
     readonly property string backAt: Qt.formatTime(new Date(Breaks.breakStart + Breaks.breakLen * 1000), Units.twelveHourClock ? "h:mm AP" : "hh:mm")
 
     visible: shown || cover.opacity > 0
@@ -44,9 +52,39 @@ PanelWindow {
         id: cover
 
         anchors.fill: parent
-        color: Qt.alpha(Colours.palette.m3surface, win.eyes ? 0.86 : Breaks.committed ? 1 : 0.97)
+        color: "#101014" // under the wallpaper, in case it is missing
         opacity: win.shown ? 1 : 0
         focus: win.shown
+
+        Item {
+            anchors.fill: parent
+
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                autoPaddingEnabled: false
+                blurEnabled: true
+                blur: 1
+                blurMax: 64
+                blurMultiplier: 1
+            }
+
+            // A still frame (Visual pauses a video wallpaper), as the lock screen draws it.
+            Loader {
+                anchors.fill: parent
+                active: win.visible
+
+                sourceComponent: Visual {
+                    source: R.Session.wallpaper
+                    playing: false
+                }
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            color: "black"
+            opacity: win.eyes ? 0.45 : 0.55
+        }
 
         // Committed, any key locks (you, back at the desk, or someone else);
         // before that, Escape skips.
@@ -100,8 +138,8 @@ PanelWindow {
                     strokeWidth: Tokens.padding.medium
                     wavy: true
                     wavePaused: !win.shown
-                    fgColour: Breaks.committed ? Colours.palette.m3tertiary : Colours.palette.m3primary
-                    bgColour: Colours.palette.m3surfaceContainerHighest
+                    fgColour: win.accent
+                    bgColour: Qt.alpha("white", 0.18)
 
                     Behavior on value {
                         Anim {
@@ -119,14 +157,14 @@ PanelWindow {
                         Layout.alignment: Qt.AlignHCenter
                         text: win.eyes ? "visibility" : "directions_walk"
                         fill: 1
-                        color: Breaks.committed ? Colours.palette.m3tertiary : Colours.palette.m3primary
+                        color: win.accent
                         fontStyle: Tokens.font.icon.extraLarge
                     }
 
                     StyledText {
                         Layout.alignment: Qt.AlignHCenter
                         text: Breaks.fmt(Breaks.remaining)
-                        color: Colours.palette.m3onSurface
+                        color: win.fg
                         font: Tokens.font.clock.size(34).weight(Font.DemiBold).build()
                     }
                 }
@@ -137,7 +175,7 @@ PanelWindow {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: win.eyes ? Tr.tr("Look away from the screen") : win.away ? (win.firstName ? Tr.tr("%1 is on a break").arg(win.firstName) : Tr.tr("On a break")) : Tr.tr("Time for a walk")
-                color: Colours.palette.m3onSurface
+                color: win.fg
                 font: Tokens.font.headline.medium
             }
 
@@ -146,7 +184,7 @@ PanelWindow {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: win.eyes ? Tr.tr("Rest your eyes on something far away until the timer runs out.") : win.away ? (Breaks.remaining < 60 ? Tr.tr("Back in less than a minute") : Tr.tr("Back in about %1 min · around %2").arg(Math.ceil(Breaks.remaining / 60)).arg(win.backAt)) : Tr.tr("Stand up, stretch and move around. You can use your computer again in %1.").arg(Breaks.fmt(Breaks.remaining))
-                color: Colours.palette.m3onSurfaceVariant
+                color: win.fgBody
                 font: Tokens.font.body.large
             }
 
@@ -186,14 +224,14 @@ PanelWindow {
 
                 MaterialIcon {
                     text: "timer"
-                    color: Colours.palette.m3outline
+                    color: win.fgCaption
                 }
 
                 StyledText {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: Tr.tr("You can snooze or skip for the next %1 s. After that the screen locks when the break ends").arg(Math.ceil(Breaks.graceLeft))
-                    color: Colours.palette.m3outline
+                    color: win.fgCaption
                     font: Tokens.font.body.small
                 }
             }
@@ -206,7 +244,7 @@ PanelWindow {
             anchors.bottomMargin: Tokens.padding.extraLarge * 2
             visible: win.away
             text: Breaks.locking ? Tr.tr("Locking…") : Tr.tr("Press any key to sign in")
-            color: Colours.palette.m3outline
+            color: win.fgCaption
             font: Tokens.font.body.small
         }
     }

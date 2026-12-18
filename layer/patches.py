@@ -145,7 +145,7 @@ PATCHES = [
      '                DelegateChoice {\n                    roleValue: "vpn"\n'),
     ("qml/modules/utilities/cards/Toggles.qml",
      '.arg(Displays.targetLabel)]\n        };',
-     '.arg(Displays.targetLabel)],\n            self_improvement: [Tr.tr("Take a break"), Tr.tr("Start a movement break now. The screen locks when it ends")]\n        };'),
+     '.arg(Displays.targetLabel)],\n            self_improvement: [Tr.tr("Take a break"), Tr.tr("Start a movement break now. The screen locks when it ends")],\n            smart_display: [Tr.tr("Animated wallpaper"), Tr.tr("Play or pause a video or GIF wallpaper (also on the lock screen). Paused saves power")]\n        };'),
     ("qml/modules/utilities/Content.qml",
      "            id: toggles\n\n            Layout.fillWidth: true\n",
      "            id: toggles\n\n            Layout.fillWidth: true\n            z: 2 // kamal: toggle tips overlap the recorder card\n"),

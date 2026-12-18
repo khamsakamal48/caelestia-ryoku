@@ -13,14 +13,16 @@ import "../../utils"
 // only runs while someone is at the desk (not idle, not locked, displays on);
 // being away for at least a break's length counts as that break.
 //
-// A movement break opens with a grace window in which Skip and Snooze just
-// close it: you are plainly still at the desk. After the grace window it is
-// committed: shortcuts are held in an empty Hyprland submap, and however it
+// A movement break that nothing announced opens with a grace window in which
+// Skip and Snooze just close it: you are plainly still at the desk. One you
+// started yourself, or that followed the heads-up card, skips the grace: you
+// have already been warned. After the grace window it is committed: shortcuts are held in an empty Hyprland submap, and however it
 // ends (timer, "I'm back", Skip) the session locks through Ryoku's own
 // fail-closed lock, the one Super+L runs. The break screen stays up until the
 // lock is confirmed, so the desktop is never left open while you are away. A
 // marker in $XDG_RUNTIME_DIR survives a shell crash or reload mid-break and
-// locks on the next start.
+// locks on the next start. A break whose timer runs out ends with a soft chime
+// (breaks/chime.wav, made by layer/tools/gen-chime.py).
 //
 // Settings live in breaks.json beside Caelestia's shell.json (Paths.config,
 // ~/.config/ryoku/caelestia); Caelestia's generated config model takes no new keys.
@@ -105,7 +107,7 @@ Singleton {
     function startNow(k: string): void {
         if (phase === "break")
             return;
-        begin(k === "eyes" ? "eyes" : "movement");
+        begin(k === "eyes" ? "eyes" : "movement", true);
     }
 
     function snooze(): void {
@@ -152,7 +154,8 @@ Singleton {
 
     // --- state machine -----------------------------------------------------
 
-    function begin(k: string): void {
+    // warned: started by hand or after the heads-up, so a movement break commits at once.
+    function begin(k: string, warned: bool): void {
         kind = k;
         committed = false;
         locking = false;
@@ -161,6 +164,15 @@ Singleton {
         now = breakStart;
         breakLen = k === "eyes" ? eyesLen : moveLen;
         phase = "break";
+        if (warned && k === "movement")
+            commit();
+    }
+
+    function chime(): void {
+        if (!settingsAdapter.chime)
+            return;
+        chimeProc.running = false;
+        chimeProc.running = true;
     }
 
     function commit(): void {
@@ -226,6 +238,7 @@ Singleton {
             if (!committed && kind === "movement" && elapsed >= settingsAdapter.graceSec)
                 commit();
             if (remaining <= 0 && !locking) {
+                root.chime();
                 if (committed)
                     lockThenClose();
                 else
@@ -236,7 +249,7 @@ Singleton {
 
         if (phase === "headsUp") {
             if (now >= headsUpEnd)
-                begin("movement");
+                begin("movement", true);
             return;
         }
 
@@ -272,10 +285,10 @@ Singleton {
                 headsUpEnd = now + 60000;
                 phase = "headsUp";
             } else {
-                begin("movement");
+                begin("movement", false);
             }
         } else {
-            begin("eyes");
+            begin("eyes", false);
         }
     }
 
@@ -379,6 +392,12 @@ Singleton {
         id: markerProc
     }
 
+    Process {
+        id: chimeProc
+
+        command: ["pw-play", "--volume", "0.7", Qt.resolvedUrl("../breaks/chime.wav").toString().replace(/^file:\/\//, "")]
+    }
+
     // A committed break that outlived the shell (crash, reload): lock now.
     Process {
         id: crashCheck
@@ -451,6 +470,8 @@ Singleton {
             property bool headsUp: true
             property bool postponeInCalls: true
             property bool postponeFullscreen: true
+            // A soft bell when a break's timer runs out (not on Skip or Snooze).
+            property bool chime: true
         }
     }
 }

@@ -165,10 +165,10 @@ entry = "qml/components/sidebar/{ITEM_ID}-controls/Main.qml"
         if out.exists():
             die(f"layer/qml/{rel} would replace an official file; patch it in layer/patches.py instead")
         out.parent.mkdir(parents=True, exist_ok=True)
-        text = p.read_text()
         if p.suffix in (".qml", ".js"):
-            text = rewrite_imports(text, len(rel.parts) - 1)
-        out.write_text(text)
+            out.write_text(rewrite_imports(p.read_text(), len(rel.parts) - 1))
+        else:
+            shutil.copy2(p, out)  # binary assets (breaks/chime.wav)
 
     for i, patch in enumerate(patches):
         rel, old, new = patch

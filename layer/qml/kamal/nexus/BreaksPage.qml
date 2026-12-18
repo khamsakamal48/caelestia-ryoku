@@ -81,7 +81,7 @@ PageBase {
         StepperRow {
             last: true
             label: Tr.tr("Grace period")
-            subtext: Tr.tr("Seconds to skip or snooze before the break locks the screen when it ends")
+            subtext: Tr.tr("Seconds to skip or snooze an unannounced break before it locks the screen when it ends. None after a heads-up or a break you start")
             value: Breaks.settings.graceSec
             from: 5
             to: 120
@@ -132,6 +132,13 @@ PageBase {
             subtext: Tr.tr("A card one minute before a movement break")
             checked: Breaks.settings.headsUp
             onToggled: Breaks.settings.headsUp = checked
+        }
+
+        ToggleRow {
+            text: Tr.tr("Chime when a break ends")
+            subtext: Tr.tr("A soft bell when the timer runs out, so you can keep your eyes closed")
+            checked: Breaks.settings.chime
+            onToggled: Breaks.settings.chime = checked
         }
 
         StepperRow {
