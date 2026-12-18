@@ -1,23 +1,24 @@
 #!/usr/bin/env python3
 """Draw the KAMAL circuit-chip Fastfetch emblem, still and animated.
 
-    chip.py OUT --tint HEX [--animate PATH] [--cols 32] [--rows 16]
+    chip.py OUT --tint HEX [--animate PATH] [--cols 32] [--rows 16] [--name KAMAL]
 
-A CPU die with KAMAL engraved in the boot splash's block letters
-(wordmark/glyphs.py), pins on all four sides and circuit traces fanning out to
-vias. The animation never rests: pulses of light keep running in along the
-traces (each pin flashes as one arrives), a wave of light rolls across the
-letters K to L, and the die's outline breathes with it. It is one seamless
-LOOP_MS loop, which kitty repeats forever.
+A CPU die with the name set in JetBrains Mono ExtraBold, pins on all four
+sides and circuit traces fanning out to vias. The animation never rests:
+pulses of light keep running in along the traces (each pin flashes as one
+arrives), Matrix-style code rain falls inside the die (kept faint behind the
+name), and once a loop the name decodes: each letter spins through random
+glyphs, K to L, and locks in with a flash while the die's outline flares. It is
+one seamless LOOP_MS loop, which kitty repeats forever.
 
-It is pixel art on a small grid, scaled up by a whole number. The canvas is
-exactly the emblem's box (COLS x ROWS kitty cells, cell size measured from
-kitty's font as kitty sizes it), so kitty draws it 1:1 and nothing is blurred.
-Every colour comes from --tint (install.sh passes the theme's primary).
+The board is pixel art on a small grid, scaled up by a whole number; the name
+and the rain are drawn over it at screen resolution. The canvas is exactly the
+emblem's box (COLS x ROWS kitty cells, cell size measured from kitty's font as
+kitty sizes it), so kitty draws it 1:1 and nothing is blurred. Every colour
+comes from --tint (install.sh passes the theme's primary).
 Needs Pillow and NumPy.
 """
 import argparse
-import importlib.util
 import math
 import os
 import re
@@ -26,34 +27,39 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 FPS_MS = 50                  # 20 fps
 LOOP_MS = 4000               # one seamless loop; kitty repeats it forever
 PULSE_SHARE = 0.3            # a pulse's run, as a share of the loop
+DECODE_START = 0.06          # the name decodes K to L, starting here in the loop,
+DECODE_STAGGER = 0.05        # ... each letter this much after the last,
+DECODE_SPIN = 0.12           # ... spinning through glyphs this long,
+DECODE_FLASH = 0.12          # ... and flashing as it locks in
+DECODE_END = DECODE_START + 4 * DECODE_STAGGER + DECODE_SPIN
+NAME_WIDTH = 0.80            # the name's width, as a share of the die's
+RAIN_SIZE = 10               # code rain, in screen pixels
+RAIN_STEP_X, RAIN_STEP_Y = 11, 12
+RAIN_TRAIL = 8
 CELL_FALLBACK = (9, 20)      # JetBrains Mono 11 pt at 96 dpi, as kitty draws it
 
 DIE = 100                    # die side, in grid pixels
 PINS = 7                     # per side
 PIN_STEP = 10
 PIN_LEN = 4
-BLOCK = 3                    # grid pixels per letter block
 GRID_W = 144                 # grid width the layout is drawn for
 
 
 # ---------------------------------------------------------------- geometry ---
 
-def load_glyphs():
-    """GLYPHS/WORD from glyphs.py: installed next to this file, or in the repo."""
-    here = Path(__file__).resolve().parent
-    for p in (here / "glyphs.py", here.parent / "wordmark" / "glyphs.py"):
-        if p.is_file():
-            sys.dont_write_bytecode = True     # no __pycache__ beside it
-            spec = importlib.util.spec_from_file_location("glyphs", p)
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-            return mod.WORD, mod.GLYPHS
-    raise SystemExit("chip: glyphs.py not found")
+def font(pattern, fallback):
+    """A font file for a fontconfig pattern, or fallback's."""
+    for pat in (pattern, fallback):
+        path = subprocess.run(["fc-match", "-f", "%{file}", pat],
+                              capture_output=True, text=True).stdout
+        if path:
+            return path
+    raise SystemExit(f"chip: no font for {pattern!r}")
 
 
 def kitty_cell():
@@ -91,7 +97,7 @@ def kitty_cell():
 class Board:
     """The chip's parts on a W x H grid (x right, y down)."""
 
-    def __init__(self, w, h, word, glyphs):
+    def __init__(self, w, h):
         self.w, self.h = w, h
         cx, cy = w // 2, h // 2
         self.die = (cx - DIE // 2, cy - DIE // 2, cx + DIE // 2, cy + DIE // 2)
@@ -120,25 +126,6 @@ class Board:
                 self.pins.append(pin)
                 self.traces.append(path)
                 self.vias.append(path[0])
-        # The name, centred a little above the middle of the die.
-        # Empty trailing columns (K's) are trimmed so the letters sit evenly.
-        widths = [max(len(row.rstrip(".")) for row in glyphs[ch]) for ch in word]
-        cols = sum(widths) + len(word) - 1
-        lx = cx - cols * BLOCK // 2
-        ly = cy - 5 * BLOCK // 2 - 7
-        self.letters = []
-        at = 0
-        for ch, wid in zip(word, widths):
-            px = []
-            for r, row in enumerate(glyphs[ch]):
-                for c, bit in enumerate(row):
-                    if bit == "#":
-                        bx, by = lx + (at + c) * BLOCK, ly + r * BLOCK
-                        px += [(bx + a, by + b) for a in range(BLOCK) for b in range(BLOCK)]
-            self.letters.append(px)
-            at += wid + 1
-        self.name_box = (lx, ly, lx + cols * BLOCK, ly + 5 * BLOCK)
-
     @staticmethod
     def _trace(a, start, out, length, shift, k, vertical):
         """Points from the via (outer end) in to the pin, with one 45 degree jog.
@@ -170,6 +157,8 @@ def mix(a, b, t):
     return np.asarray(a, float) * (1 - t) + np.asarray(b, float) * t
 
 
+
+
 class Palette:
     def __init__(self, tint):
         t = hex_rgb(tint)
@@ -180,12 +169,17 @@ class Palette:
         self.trace = mix([20, 20, 24], t, 0.38)
         self.via = mix([20, 20, 24], t, 0.60)
         self.pin = mix([20, 20, 24], t, 0.70)
-        self.letter = t
+        self.name = mix(t, white, 0.30)
+        self.rain = t
         self.lit = mix(t, white, 0.78)
         self.tick = mix(self.die, t, 0.35)
 
 
-# ------------------------------------------------------------------ render ---
+def rgba(c, a=1.0):
+    return tuple(int(round(v)) for v in c) + (int(round(255 * a)),)
+
+
+# ------------------------------------------------------------- grid layer ---
 
 def put(img, pts, rgb, alpha=1.0):
     """Blend rgb over the listed pixels (img: H x W x 4 float)."""
@@ -198,8 +192,14 @@ def put(img, pts, rgb, alpha=1.0):
     img[ys, xs, 3] = np.maximum(img[ys, xs, 3], 255 * alpha)
 
 
-def base(board, pal):
-    """The still chip, before any light."""
+def die_edge(board):
+    x0, y0, x1, y1 = board.die
+    return ([(x, y0 + 1) for x in range(x0 + 2, x1 - 1)] + [(x, y1 - 1) for x in range(x0 + 2, x1 - 1)]
+            + [(x0 + 1, y) for y in range(y0 + 2, y1 - 1)] + [(x1 - 1, y) for y in range(y0 + 2, y1 - 1)])
+
+
+def base(board, pal, name_box):
+    """The board in grid pixels: traces, pins, the die, and a bus under the name."""
     img = np.zeros((board.h, board.w, 4))
     x0, y0, x1, y1 = board.die
     for path in board.traces:
@@ -209,39 +209,28 @@ def base(board, pal):
         put(img, ring, pal.via)
     for pin in board.pins:
         put(img, pin, pal.pin)
-    die = [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
-    put(img, die, pal.die)
+    put(img, [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)], pal.die)
     # Corners cut by a pixel, so the die doesn't read as a plain square.
     for x, y in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
         img[y, x] = 0
-    # A faint dot lattice: the die's texture.
     put(img, [(x, y) for x in range(x0 + 4, x1 - 3, 4) for y in range(y0 + 4, y1 - 3, 4)],
         pal.texture)
-    edge = ([(x, y0 + 1) for x in range(x0 + 2, x1 - 1)] + [(x, y1 - 1) for x in range(x0 + 2, x1 - 1)]
-            + [(x0 + 1, y) for y in range(y0 + 2, y1 - 1)] + [(x1 - 1, y) for y in range(y0 + 2, y1 - 1)])
-    put(img, edge, pal.outline)
-    # Pin 1: a small dot in the top-left corner.
-    put(img, [(x0 + 6 + a, y0 + 6 + b) for a in range(3) for b in range(3)], pal.outline)
-    # Under the name: a row of "transistor" ticks, two rows of a bus.
-    nx0, _, nx1, ny1 = board.name_box
-    put(img, [(x, ny1 + 6) for x in range(nx0, nx1, 2)], pal.tick)
-    put(img, [(x, ny1 + 7) for x in range(nx0, nx1, 6)], pal.tick)
-    put(img, [(x, ny1 + 10) for x in range(nx0 + 8, nx1 - 8)], pal.tick, 0.6)
-    for letter in board.letters:
-        put(img, letter, pal.letter)
+    put(img, die_edge(board), pal.outline)
+    put(img, [(x0 + 6 + a, y0 + 6 + b) for a in range(3) for b in range(3)], pal.outline)  # pin 1
+    nx0, _, nx1, ny1 = name_box
+    put(img, [(x, ny1 + 5) for x in range(nx0, nx1, 2)], pal.tick)
+    put(img, [(x, ny1 + 6) for x in range(nx0, nx1, 6)], pal.tick)
+    put(img, [(x, ny1 + 9) for x in range(nx0 + 8, nx1 - 8)], pal.tick, 0.6)
     return img
 
 
-def frame(board, pal, still, t):
-    """The chip at t ms into the loop. Everything is periodic in LOOP_MS, so
-    the last frame runs straight into the first and the motion never stops."""
+def board_frame(board, pal, still, u):
+    """Pulses on the traces and the outline's breath, at loop phase u."""
     img = still.copy()
-    u = t / LOOP_MS
-    # Pulses: every trace sends one in from its via per loop, each at its own
+    # Every trace sends one pulse in from its via per loop, each at its own
     # fixed phase, so there is always traffic somewhere on the board.
     for i, path in enumerate(board.traces):
-        phase = (i * 0.618) % 1                      # golden-ratio scatter
-        p = ((u + phase) % 1) / PULSE_SHARE
+        p = ((u + i * 0.618) % 1) / PULSE_SHARE
         if p <= 1.15:
             head = p * (len(path) - 1)
             for j, pt in enumerate(path):
@@ -250,27 +239,119 @@ def frame(board, pal, still, t):
                     put(img, [pt], pal.lit, (1 - d / 14) ** 1.2)
         if 1.0 <= p <= 1.6:                          # the pin flashes on arrival
             put(img, board.pins[i], pal.lit, 1 - (p - 1) / 0.6)
-    # A wave of light rolls across the name, K to L, once per loop.
-    for k, letter in enumerate(board.letters):
-        level = max(0.0, math.cos(2 * math.pi * (u - k * 0.09))) ** 4 * 0.9
-        if level > 0.01:
-            put(img, letter, mix(pal.letter, pal.lit, level))
-    # The die's outline breathes with the wave.
-    glow = 0.45 * max(0.0, math.cos(2 * math.pi * (u - 0.18))) ** 2
+    # The outline flares as the name finishes decoding, then fades.
+    glow = 0.5 * max(0.0, math.cos(2 * math.pi * (u - DECODE_END))) ** 6
     if glow > 0.01:
-        x0, y0, x1, y1 = board.die
-        edge = ([(x, y0 + 1) for x in range(x0 + 2, x1 - 1)] + [(x, y1 - 1) for x in range(x0 + 2, x1 - 1)]
-                + [(x0 + 1, y) for y in range(y0 + 2, y1 - 1)] + [(x1 - 1, y) for y in range(y0 + 2, y1 - 1)])
-        put(img, edge, pal.lit, glow)
+        put(img, die_edge(board), pal.lit, glow)
     return img
 
 
-def to_image(img, scale, box):
-    """Grid -> screen pixels: whole-number upscale, centred in the cell box."""
-    small = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), "RGBA")
+# --------------------------------------------------------- full-res layer ---
+
+class Type:
+    """The name and the code rain, drawn at screen resolution over the die."""
+
+    def __init__(self, die_px, word):
+        self.word = word
+        x0, y0, x1, y1 = die_px
+        name_path = font("JetBrainsMono Nerd Font:style=ExtraBold", "monospace:bold")
+        probe = ImageFont.truetype(name_path, 100)
+        size = int(100 * (x1 - x0) * NAME_WIDTH / probe.getlength(word))
+        self.name_font = ImageFont.truetype(name_path, size)
+        self.adv = self.name_font.getlength("M")
+        l, t, r, b = self.name_font.getbbox(word)
+        self.nx = (x0 + x1) / 2 - self.adv * len(word) / 2
+        self.ny = (y0 + y1) / 2 - (b - t) / 2 - t - (y1 - y0) * 0.06
+        self.name_px = (int(self.nx), int(self.ny + t), int(self.nx + self.adv * len(word)),
+                        int(self.ny + b))
+        # Rain: half-width katakana and digits, as in the film; digits only if
+        # no font with kana is installed.
+        rain_path = font("Noto Sans Mono CJK JP", "monospace")
+        self.rain_font = ImageFont.truetype(rain_path, RAIN_SIZE)
+        kana = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ"
+        self.rain_chars = (kana if "CJK" in rain_path else "") + "0123456789"
+        self.inner = (x0 + 5, y0 + 5, x1 - 5, y1 - 5)
+        ix0, iy0, ix1, iy1 = self.inner
+        self.cols = list(range(ix0 + 2, ix1 - RAIN_STEP_X + 2, RAIN_STEP_X))
+        self.rows = (iy1 - iy0) // RAIN_STEP_Y
+
+    def rain(self, layer, pal, u):
+        draw = ImageDraw.Draw(layer)
+        ix0, iy0, ix1, iy1 = self.inner
+        n0, ny0, n1, ny1 = self.name_px
+        span = self.rows + RAIN_TRAIL
+        tick = int(u * 12)                               # glyphs re-roll 12x a loop
+        for c, x in enumerate(self.cols):
+            speed = 1 + (c * 5) % 3 // 2                 # 1 or 2 passes a loop
+            head = int((c * 0.37 + u * speed) % 1 * span)
+            for j in range(RAIN_TRAIL):
+                row = head - j
+                if not 0 <= row < self.rows:
+                    continue
+                y = iy0 + row * RAIN_STEP_Y
+                a = 0.85 if j == 0 else 0.55 * (1 - j / RAIN_TRAIL)
+                if ny0 - 8 <= y + RAIN_SIZE and y <= ny1 + 8:
+                    a *= 0.22                            # stays quiet behind the name
+                ch = self.rain_chars[(c * 31 + row * 17 + (tick if j == 0 else 0) * 7)
+                                     % len(self.rain_chars)]
+                draw.text((x, y), ch, font=self.rain_font,
+                          fill=rgba(pal.lit if j == 0 else pal.rain, a))
+
+    def name(self, im, pal, u, frame_no):
+        draw = ImageDraw.Draw(im)
+        scramble = "0123456789ABCDEF#$%&*+<>/?"
+        for k, ch in enumerate(self.word):
+            start = DECODE_START + k * DECODE_STAGGER
+            end = start + DECODE_SPIN
+            colour = pal.name
+            if start <= u < end:                         # spinning through glyphs
+                ch = scramble[(frame_no * 7 + k * 11) % len(scramble)]
+                colour = pal.rain
+            elif end <= u < end + DECODE_FLASH:          # locked in: a flash
+                colour = mix(pal.name, pal.lit, 1 - (u - end) / DECODE_FLASH)
+            x = self.nx + k * self.adv
+            draw.text((x, self.ny), ch, font=self.name_font, fill=rgba(colour),
+                      stroke_width=3, stroke_fill=rgba(pal.die))
+
+
+def compose(grid, scale, box, typ, pal, u, frame_no, animate=True):
+    """Grid upscaled by a whole number, then the rain and the name over it."""
+    small = Image.fromarray(np.clip(grid, 0, 255).astype(np.uint8), "RGBA")
     big = small.resize((small.width * scale, small.height * scale), Image.NEAREST)
     out = Image.new("RGBA", box, (0, 0, 0, 0))
-    out.paste(big, ((box[0] - big.width) // 2, (box[1] - big.height) // 2))
+    out.paste(big, OFFSET(box, big))
+    layer = Image.new("RGBA", box, (0, 0, 0, 0))
+    typ.rain(layer, pal, u)
+    out.alpha_composite(layer)
+    typ.name(out, pal, u if animate else 0.99, frame_no)
+    return out
+
+
+def OFFSET(box, big):
+    return ((box[0] - big.width) // 2, (box[1] - big.height) // 2)
+
+
+def paletted(frames):
+    """The frames on one shared 255-colour palette, index 255 transparent.
+
+    The animation is sent to kitty on every terminal open; this takes it from
+    ~1 MB of RGBA to under half that, invisibly (alpha is only ever 0 or 255,
+    and the anti-aliased type sits on the opaque die).
+    """
+    w, h = frames[0].size
+    sample = frames[::8]
+    mosaic = Image.new("RGB", (w, h * len(sample)))
+    for i, f in enumerate(sample):
+        mosaic.paste(f.convert("RGB"), (0, h * i))
+    pal = mosaic.quantize(colors=255, method=Image.Quantize.MEDIANCUT)
+    colours = (pal.getpalette()[:255 * 3] + [0] * 768)[:768]
+    out = []
+    for f in frames:
+        idx = np.asarray(f.convert("RGB").quantize(palette=pal, dither=Image.Dither.NONE)).copy()
+        idx[np.asarray(f)[..., 3] < 128] = 255
+        p = Image.fromarray(idx, "P")
+        p.putpalette(colours)
+        out.append(p)
     return out
 
 
@@ -290,23 +371,34 @@ def main():
     ap.add_argument("--animate", metavar="PATH", help="also write the animated PNG here")
     ap.add_argument("--cols", type=int, default=32, help="emblem width in cells")
     ap.add_argument("--rows", type=int, default=16, help="emblem height in cells")
+    ap.add_argument("--name", default="KAMAL")
     a = ap.parse_args()
 
     cw, ch = kitty_cell()
     box = (a.cols * cw, a.rows * ch)
     # Whole-number scale for a grid about GRID_W wide (2 at 9 px cells).
     scale = max(1, box[0] // GRID_W)
-    board = Board(box[0] // scale, box[1] // scale, *load_glyphs())
+    board = Board(box[0] // scale, box[1] // scale)
+    ox, oy = ((box[0] - board.w * scale) // 2, (box[1] - board.h * scale) // 2)
+    x0, y0, x1, y1 = board.die
+    die_px = (ox + x0 * scale, oy + y0 * scale, ox + (x1 + 1) * scale, oy + (y1 + 1) * scale)
+    typ = Type(die_px, a.name.upper())
+    n0, ny0, n1, ny1 = typ.name_px
+    name_box = ((n0 - ox) // scale, (ny0 - oy) // scale, (n1 - ox) // scale, (ny1 - oy) // scale)
     pal = Palette(a.tint)
-    still = base(board, pal)
-    save(to_image(still, scale, box), a.out)
+    still = base(board, pal, name_box)
+    # The still (Hub preview, fallback): the settled name, a moment of rain.
+    save(compose(still, scale, box, typ, pal, 0.8, 0, animate=False), a.out)
     if a.animate:
-        frames, durations = [], []
-        for t in range(0, LOOP_MS, FPS_MS):
-            frames.append(to_image(frame(board, pal, still, t), scale, box))
-            durations.append(FPS_MS)
+        frames = []
+        for n, t in enumerate(range(0, LOOP_MS, FPS_MS)):
+            u = t / LOOP_MS
+            frames.append(compose(board_frame(board, pal, still, u), scale, box, typ, pal, u, n))
+        frames = paletted(frames)
+        # disposal 0: Pillow can't write paletted frames with disposal 1, and
+        # blend 0 makes each frame replace its region anyway.
         save(frames[0], a.animate, save_all=True, append_images=frames[1:],
-             duration=durations, loop=0, disposal=1, blend=0)
+             duration=FPS_MS, loop=0, disposal=0, blend=0, transparency=255)
 
 
 if __name__ == "__main__":

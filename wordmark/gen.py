@@ -20,10 +20,13 @@ from pathlib import Path
 
 from PIL import Image
 
-# -I leaves the script's folder off sys.path; glyphs.py is shared with fastfetch/chip.py.
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from glyphs import GLYPHS, WORD  # noqa: E402
-
+WORD = "KAMAL"
+GLYPHS = {
+    "K": ["#..#.", "#.#..", "##...", "#.#..", "#..#."],
+    "A": ["#####", "#...#", "#####", "#...#", "#...#"],
+    "M": ["#...#", "##.##", "#.#.#", "#...#", "#...#"],
+    "L": ["#....", "#....", "#....", "#....", "#####"],
+}
 CELL = 32                                  # px per block, as in Ryoku's logo
 START, END = (242, 86, 35), (255, 210, 74) # Ryoku's gradient end colours
 SWEEP = (0xE2, 0xF0, 0xFF)                 # Ryoku's loading-sweep tint ...

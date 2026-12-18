@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Set the Fastfetch emblem to the KAMAL circuit chip (fastfetch/chip.py): a CPU
-# die with KAMAL in the boot splash's block letters, pulses running in along
+# die with KAMAL in JetBrains Mono, code rain, a decoding name, pulses along
 # its traces, coloured from the theme's primary. Or, with STYLE=tint|pixel|photo,
 # your account picture (~/.face, fastfetch/portrait.py). The image is generated,
 # never committed. A user path unit (kamal-emblem.path) rebuilds it when Ryoku
@@ -171,7 +171,6 @@ install -Dm755 "$HERE/refresh.sh" "$LIB/refresh.sh"
 install -Dm644 "$HERE/portrait.py" "$LIB/portrait.py"
 install -Dm644 "$HERE/corners.py" "$LIB/corners.py"
 install -Dm644 "$HERE/chip.py" "$LIB/chip.py"
-install -Dm644 "$HERE/../wordmark/glyphs.py" "$LIB/glyphs.py"
 printf 'FACE=%q\nOUT=%q\nSTYLE=%q\nBACKGROUND=%q\nBLOCKS=%q\nANIMATE=%q\n' \
     "$FACE" "$OUT" "$STYLE" "${BACKGROUND:-keep}" "${BLOCKS:-144}" "${ANIMATE:-1}" > "$LIB/options.env"
 install -Dm644 "$HERE/kamal-emblem.path" "$UNITS/kamal-emblem.path"
