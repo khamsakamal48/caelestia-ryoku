@@ -203,6 +203,39 @@ PATCHES = [
      "                    ...(root.notif?.actions ?? []),\n",
      "                    ...(root.notif?.actions ?? []).filter(a => a.identifier !== \"default\"),\n"),
 
+    # ── notification drawer: click a notification to go to its app ──
+    # A row runs the app's "default" action when it has one; otherwise it focuses
+    # the app's window (workspace and all), preferring one whose title matches
+    # the notification's summary, and closes the drawer.
+    # Upstream's dispatcher shim has no window focus; add it (Wm brings the workspace along).
+    ("qml/port/hyprland/Hyprland.qml",
+     "        case \"focus\":\n            const step",
+     "        case \"focus\":\n            if (client) {\n                Wm.focusWindow(client.wmId);\n                break;\n            }\n            const step"),
+    ("qml/modules/sidebar/Notif.qml",
+     "    TextMetrics {\n        id: summaryHeightMetrics\n",
+     "    function goToApp(): void { // kamal\n"
+     "        const n = root.modelData;\n"
+     "        const def = (n?.actions ?? []).find(a => a.identifier === \"default\");\n"
+     "        if (def)\n"
+     "            def.invoke();\n"
+     "        const app = String(n?.appName ?? \"\").toLowerCase();\n"
+     "        const summary = String(n?.summary ?? \"\").toLowerCase();\n"
+     "        const wins = Hypr.toplevels.values.filter(w => app && String(w.lastIpcObject?.class ?? \"\").toLowerCase() === app);\n"
+     "        const win = wins.find(w => summary && String(w.title ?? \"\").toLowerCase().includes(summary)) ?? wins.find(w => !w.activated) ?? wins[0];\n"
+     "        if (win)\n"
+     "            Hypr.dispatch(`hl.dsp.focus({ window = \"address:0x${win.address}\" })`);\n"
+     "        if (win || def)\n"
+     "            root.screenState.sidebar = false;\n"
+     "    }\n\n"
+     "    StateLayer { // kamal\n"
+     "        anchors.fill: parent\n"
+     "        radius: root.radius\n"
+     "        color: Colours.palette.m3onSurface\n"
+     "        cursorShape: Qt.PointingHandCursor\n"
+     "        onClicked: root.goToApp()\n"
+     "    }\n\n"
+     "    TextMetrics {\n        id: summaryHeightMetrics\n"),
+
     # ── VPN: openvpn3's browser login returns before the tunnel is up ──
     # Keep polling the status (2 s, up to 90 s) after a successful connect command.
     ("qml/services/VPN.qml",
