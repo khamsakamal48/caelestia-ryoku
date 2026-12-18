@@ -5,9 +5,10 @@
 
 A CPU die with KAMAL engraved in the boot splash's block letters
 (wordmark/glyphs.py), pins on all four sides and circuit traces fanning out to
-vias. The animation sends pulses of light in along the traces; as they reach
-the die the letters light up K, A, M, A, L, the chip glows, and it settles back
-to the still frame, which is held for HOLD_MS before the loop repeats.
+vias. The animation never rests: pulses of light keep running in along the
+traces (each pin flashes as one arrives), a wave of light rolls across the
+letters K to L, and the die's outline breathes with it. It is one seamless
+LOOP_MS loop, which kitty repeats forever.
 
 It is pixel art on a small grid, scaled up by a whole number. The canvas is
 exactly the emblem's box (COLS x ROWS kitty cells, cell size measured from
@@ -27,9 +28,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFont
 
-FPS_MS = 40                  # 25 fps
-MOTION_MS = 2400             # pulses in, letters light, glow, settle
-HOLD_MS = 7000               # the still chip between loops
+FPS_MS = 50                  # 20 fps
+LOOP_MS = 4000               # one seamless loop; kitty repeats it forever
+PULSE_SHARE = 0.3            # a pulse's run, as a share of the loop
 CELL_FALLBACK = (9, 20)      # JetBrains Mono 11 pt at 96 dpi, as kitty draws it
 
 DIE = 100                    # die side, in grid pixels
@@ -186,11 +187,6 @@ class Palette:
 
 # ------------------------------------------------------------------ render ---
 
-def ease(x):
-    x = min(max(x, 0.0), 1.0)
-    return x * x * (3 - 2 * x)
-
-
 def put(img, pts, rgb, alpha=1.0):
     """Blend rgb over the listed pixels (img: H x W x 4 float)."""
     if not pts:
@@ -236,45 +232,36 @@ def base(board, pal):
     return img
 
 
-def chosen(board):
-    """The traces that carry a pulse: every other one, alternately per side."""
-    return [i for i in range(len(board.traces)) if (i + (i // PINS)) % 2 == 0]
-
-
 def frame(board, pal, still, t):
-    """The chip at t ms into the motion."""
+    """The chip at t ms into the loop. Everything is periodic in LOOP_MS, so
+    the last frame runs straight into the first and the motion never stops."""
     img = still.copy()
-    live = chosen(board)
-    # 1. Pulses: each starts at its via, staggered, and runs in to its pin.
-    for n, i in enumerate(live):
-        path = board.traces[i]
-        start = (n * 137) % 520           # a scattered but fixed stagger
-        run = 620
-        p = (t - start) / run
-        if 0 <= p <= 1.15:
+    u = t / LOOP_MS
+    # Pulses: every trace sends one in from its via per loop, each at its own
+    # fixed phase, so there is always traffic somewhere on the board.
+    for i, path in enumerate(board.traces):
+        phase = (i * 0.618) % 1                      # golden-ratio scatter
+        p = ((u + phase) % 1) / PULSE_SHARE
+        if p <= 1.15:
             head = p * (len(path) - 1)
             for j, pt in enumerate(path):
                 d = head - j
                 if 0 <= d < 14:
                     put(img, [pt], pal.lit, (1 - d / 14) ** 1.2)
-        if 1.0 <= p <= 1.6:                # the pin flashes as the pulse arrives
+        if 1.0 <= p <= 1.6:                          # the pin flashes on arrival
             put(img, board.pins[i], pal.lit, 1 - (p - 1) / 0.6)
-    # 2. Letters light up in turn, 3. the whole chip glows, 4. it settles.
-    glow = ease((t - 1350) / 150) * (1 - ease((t - 1650) / 650))
+    # A wave of light rolls across the name, K to L, once per loop.
     for k, letter in enumerate(board.letters):
-        on = ease((t - (820 + k * 110)) / 140)
-        level = on * (1 - ease((t - 1650) / 650))
-        if level > 0:
+        level = max(0.0, math.cos(2 * math.pi * (u - k * 0.09))) ** 4 * 0.9
+        if level > 0.01:
             put(img, letter, mix(pal.letter, pal.lit, level))
-    if glow > 0:
+    # The die's outline breathes with the wave.
+    glow = 0.45 * max(0.0, math.cos(2 * math.pi * (u - 0.18))) ** 2
+    if glow > 0.01:
         x0, y0, x1, y1 = board.die
         edge = ([(x, y0 + 1) for x in range(x0 + 2, x1 - 1)] + [(x, y1 - 1) for x in range(x0 + 2, x1 - 1)]
                 + [(x0 + 1, y) for y in range(y0 + 2, y1 - 1)] + [(x1 - 1, y) for y in range(y0 + 2, y1 - 1)])
         put(img, edge, pal.lit, glow)
-        for pin in board.pins:
-            put(img, pin, pal.lit, glow * 0.7)
-        for path in board.traces:
-            put(img, path[-6:], pal.lit, glow * 0.45)
     return img
 
 
@@ -315,11 +302,9 @@ def main():
     save(to_image(still, scale, box), a.out)
     if a.animate:
         frames, durations = [], []
-        for t in range(0, MOTION_MS, FPS_MS):
+        for t in range(0, LOOP_MS, FPS_MS):
             frames.append(to_image(frame(board, pal, still, t), scale, box))
             durations.append(FPS_MS)
-        frames.append(to_image(still, scale, box))
-        durations.append(HOLD_MS)
         save(frames[0], a.animate, save_all=True, append_images=frames[1:],
              duration=durations, loop=0, disposal=1, blend=0)
 

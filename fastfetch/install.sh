@@ -15,8 +15,8 @@
 #   BACKGROUND=keep|dissolve|cut      portrait: keep the background, dimmed
 #                                     (default), fade its edges, or cut you out
 #   BLOCKS=144                        portrait: light pixelation (0: smooth)
-#   ANIMATE=1|0                       animated (default: the chip's pulses, the
-#                                     portrait's light sweep, every ~9 s) or still
+#   ANIMATE=1|0                       animated (default: the chip loops forever, the
+#                                     portrait sweeps every ~8 s) or still
 #
 # The animation is played by renderer.sh, hooked in with Ryoku's renderer line
 # in the Fastfetch config. While it is set, Ryoku Hub > Fastfetch locks the
