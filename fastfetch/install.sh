@@ -1,25 +1,28 @@
 #!/usr/bin/env bash
-# Use the account picture (~/.face) as the Fastfetch emblem: black and white,
-# with the theme's primary colour in the mid-tones and the background dimmed
-# (fastfetch/portrait.py). The image is generated, never committed. A user
-# path unit (kamal-emblem.path) rebuilds it when Ryoku rewrites kitty's theme
-# or ~/.face changes, so the tint follows the wallpaper. Safe to re-run; run as
-# your normal user.
+# Set the Fastfetch emblem to the KAMAL circuit chip (fastfetch/chip.py): a CPU
+# die with KAMAL in the boot splash's block letters, pulses running in along
+# its traces, coloured from the theme's primary. Or, with STYLE=tint|pixel|photo,
+# your account picture (~/.face, fastfetch/portrait.py). The image is generated,
+# never committed. A user path unit (kamal-emblem.path) rebuilds it when Ryoku
+# rewrites kitty's theme or ~/.face changes, so the colour follows the
+# wallpaper. Safe to re-run; run as your normal user.
 #
 #   fastfetch/install.sh              install / update
 #   fastfetch/install.sh --uninstall  back to Ryoku's emblem
-#   STYLE=tint|pixel|photo            tinted black and white (default), dithered
-#                                     grey pixels, or the photo's own colours
-#   BACKGROUND=keep|dissolve|cut      keep the background, dimmed (default),
-#                                     fade its edges, or cut you out of it
-#   BLOCKS=144                        light pixelation, blocks across (0: smooth)
-#   ANIMATE=1|0                       a light sweep every ~8 s (default), or still
+#   STYLE=chip|tint|pixel|photo       the circuit chip (default); or the portrait:
+#                                     tinted black and white, dithered grey
+#                                     pixels, or the photo's own colours
+#   BACKGROUND=keep|dissolve|cut      portrait: keep the background, dimmed
+#                                     (default), fade its edges, or cut you out
+#   BLOCKS=144                        portrait: light pixelation (0: smooth)
+#   ANIMATE=1|0                       animated (default: the chip's pulses, the
+#                                     portrait's light sweep, every ~9 s) or still
 #
 # The animation is played by renderer.sh, hooked in with Ryoku's renderer line
 # in the Fastfetch config. While it is set, Ryoku Hub > Fastfetch locks the
 # readout rows (emblem and colours stay editable); ANIMATE=0 removes the hook.
 #
-# The dimming and cut-out use MODNet (Apache-2.0), a 25 MB portrait-matting model, run by
+# The portrait's dimming and cut-out use MODNet (Apache-2.0), a 25 MB portrait-matting model, run by
 # onnxruntime from a private venv. Both live in ~/.cache/caelestia-ryoku, so
 # nothing is installed system-wide.
 # The PNG lands in <Pictures>/ryoemblems, the folder Ryoku Hub > Fastfetch lists
@@ -139,31 +142,38 @@ if [[ ${1:-} == --uninstall ]]; then
     exit 0
 fi
 
-if [[ ! -f $FACE ]]; then
-    warn "$FACE not found; set an account picture first. Skipping the Fastfetch emblem"
-    exit 0
-fi
-
+STYLE=${STYLE:-chip}
 mkdir -p "$CACHE"
-if [[ ! -x $VENV/bin/python ]] || ! "$VENV/bin/python" -Ic "import onnxruntime as o; assert o.__version__ == '$ORT_VERSION'" 2>/dev/null; then
-    echo "setting up onnxruntime $ORT_VERSION in $VENV"
-    rm -rf "$VENV"
-    # System site-packages supplies Pillow and NumPy from pacman.
-    python3 -m venv --system-site-packages "$VENV"
-    "$VENV/bin/pip" install -q --disable-pip-version-check "onnxruntime==$ORT_VERSION"
-fi
-if ! echo "$MODEL_SHA  $MODEL" | sha256sum -c --status 2>/dev/null; then
-    echo "downloading the portrait model (25 MB)"
-    curl -fsSL -o "$MODEL.part" "$MODEL_URL"
-    echo "$MODEL_SHA  $MODEL.part" | sha256sum -c --status || { rm -f "$MODEL.part"; warn "model checksum mismatch"; exit 1; }
-    mv "$MODEL.part" "$MODEL"
+if [[ $STYLE == chip ]]; then
+    # The chip needs only Pillow and NumPy; drop the portrait's venv and model.
+    rm -rf "$VENV" "$MODEL"
+else
+    if [[ ! -f $FACE ]]; then
+        warn "$FACE not found; set an account picture first. Skipping the Fastfetch emblem"
+        exit 0
+    fi
+    if [[ ! -x $VENV/bin/python ]] || ! "$VENV/bin/python" -Ic "import onnxruntime as o; assert o.__version__ == '$ORT_VERSION'" 2>/dev/null; then
+        echo "setting up onnxruntime $ORT_VERSION in $VENV"
+        rm -rf "$VENV"
+        # System site-packages supplies Pillow and NumPy from pacman.
+        python3 -m venv --system-site-packages "$VENV"
+        "$VENV/bin/pip" install -q --disable-pip-version-check "onnxruntime==$ORT_VERSION"
+    fi
+    if ! echo "$MODEL_SHA  $MODEL" | sha256sum -c --status 2>/dev/null; then
+        echo "downloading the portrait model (25 MB)"
+        curl -fsSL -o "$MODEL.part" "$MODEL_URL"
+        echo "$MODEL_SHA  $MODEL.part" | sha256sum -c --status || { rm -f "$MODEL.part"; warn "model checksum mismatch"; exit 1; }
+        mv "$MODEL.part" "$MODEL"
+    fi
 fi
 
 install -Dm755 "$HERE/refresh.sh" "$LIB/refresh.sh"
 install -Dm644 "$HERE/portrait.py" "$LIB/portrait.py"
 install -Dm644 "$HERE/corners.py" "$LIB/corners.py"
+install -Dm644 "$HERE/chip.py" "$LIB/chip.py"
+install -Dm644 "$HERE/../wordmark/glyphs.py" "$LIB/glyphs.py"
 printf 'FACE=%q\nOUT=%q\nSTYLE=%q\nBACKGROUND=%q\nBLOCKS=%q\nANIMATE=%q\n' \
-    "$FACE" "$OUT" "${STYLE:-tint}" "${BACKGROUND:-keep}" "${BLOCKS:-144}" "${ANIMATE:-1}" > "$LIB/options.env"
+    "$FACE" "$OUT" "$STYLE" "${BACKGROUND:-keep}" "${BLOCKS:-144}" "${ANIMATE:-1}" > "$LIB/options.env"
 install -Dm644 "$HERE/kamal-emblem.path" "$UNITS/kamal-emblem.path"
 install -Dm644 "$HERE/kamal-emblem.service" "$UNITS/kamal-emblem.service"
 systemctl --user daemon-reload
@@ -174,10 +184,10 @@ systemctl --user enable --now kamal-emblem.path >/dev/null 2>&1 \
 # those two are replaced.
 size=$(current_size)
 if [[ $(current_source) == "$SRC" && $size != "28 14" && $size != "40 20" ]]; then
-    echo "Fastfetch emblem refreshed from $FACE"
+    echo "Fastfetch emblem refreshed ($STYLE)"
 else
     set_source "$SRC" "$WIDTH" "$HEIGHT" "$PAD_TOP"
-    echo "Fastfetch emblem set to your portrait (shows on the next fastfetch)"
+    echo "Fastfetch emblem set ($STYLE; shows on the next fastfetch)"
 fi
 set_readout true
 # Built after the size is settled: the corner radius depends on the width.

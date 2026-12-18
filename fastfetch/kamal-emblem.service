@@ -1,5 +1,5 @@
 [Unit]
-Description=Rebuild the Fastfetch portrait from ~/.face
+Description=Rebuild the Fastfetch emblem (KAMAL chip or ~/.face portrait)
 
 [Service]
 Type=oneshot
