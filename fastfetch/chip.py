@@ -170,7 +170,7 @@ class Palette:
         self.via = mix([20, 20, 24], t, 0.60)
         self.pin = mix([20, 20, 24], t, 0.70)
         self.name = mix(t, white, 0.30)
-        self.rain = t
+        self.rain = mix(t, white, 0.32)
         self.lit = mix(t, white, 0.78)
         self.tick = mix(self.die, t, 0.35)
 
@@ -266,7 +266,7 @@ class Type:
                         int(self.ny + b))
         # Rain: half-width katakana and digits, as in the film; digits only if
         # no font with kana is installed.
-        rain_path = font("Noto Sans Mono CJK JP", "monospace")
+        rain_path = font("Noto Sans Mono CJK JP:style=Bold", "monospace:bold")
         self.rain_font = ImageFont.truetype(rain_path, RAIN_SIZE)
         kana = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ"
         self.rain_chars = (kana if "CJK" in rain_path else "") + "0123456789"
@@ -289,9 +289,9 @@ class Type:
                 if not 0 <= row < self.rows:
                     continue
                 y = iy0 + row * RAIN_STEP_Y
-                a = 0.85 if j == 0 else 0.55 * (1 - j / RAIN_TRAIL)
+                a = 1.0 if j == 0 else 0.95 * (1 - j / RAIN_TRAIL) ** 0.6
                 if ny0 - 8 <= y + RAIN_SIZE and y <= ny1 + 8:
-                    a *= 0.22                            # stays quiet behind the name
+                    a *= 0.28                            # stays quiet behind the name
                 ch = self.rain_chars[(c * 31 + row * 17 + (tick if j == 0 else 0) * 7)
                                      % len(self.rain_chars)]
                 draw.text((x, y), ch, font=self.rain_font,
