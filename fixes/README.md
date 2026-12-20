@@ -31,6 +31,7 @@ cross-references below still hold.
 | [Kitty stays dark](#20-kitty-stays-dark) | Kitty turns light when Ryoku is in light mode | Keep | `kitty/` |
 | [Files in OpenXplorer](#21-files-in-openxplorer) | sftp links and Caelestia's recording folder button ignore the default file manager | Keep (RyoVM part dropped: RyoVM is gone in 2.0) | `openxplorer/openxplorer-window` |
 | [Lid shut in a bag stays awake](#22-lid-shut-in-a-bag-stays-awake) | Lid shut on battery, laptop runs hot in the bag | Keep | `clamshell/ryoku-lid-guard`, `clamshell/ryoku-lid-guard@.service` |
+| [Docked laptop sleeps through a power cut](#23-docked-laptop-sleeps-through-a-power-cut) | Docked, lid shut: after a power cut the laptop stays asleep; a Bluetooth key or click does nothing until the lid opens | Keep | `bluetooth-wake/` |
 
 ## 2. AC-awake clamshell
 
@@ -702,3 +703,29 @@ together with the rest of the clamshell fixes, or run
 `sudo systemctl disable --now ryoku-lid-guard@$USER` and delete
 `/etc/systemd/system/ryoku-lid-guard@.service` and
 `/usr/local/lib/ryoku-fixes/ryoku-lid-guard`.
+
+## 23. Docked laptop sleeps through a power cut
+
+**Problem.** Docked with the lid shut, a power cut takes away both AC and the
+external monitor. `ryoku-clamshell` then rightly suspends (lid shut, on
+battery: `clamshell condition absent with the lid shut; requesting secure
+suspend`). When the power came back nothing woke it: the Intel Bluetooth
+adapter (USB 8087:0026) comes up with `power/wakeup` disabled, so the K480 and
+the mouse could not wake it, and plugging AC back in does not wake it either.
+Only opening the lid did.
+
+**Fix.** A udev rule turns USB wakeup on for the adapter. BlueZ already marks
+paired keyboards and mice `WakeAllowed`; the script sets it for any that are
+not. The suspend itself is unchanged: on battery with the lid shut it should
+sleep. Once power and the monitor are back, press a key or click, and unlock
+on the external monitor.
+
+**Check.** `cat "$(readlink -f /sys/class/bluetooth/hci0/device)/../power/wakeup"`
+prints `disabled` if the fix is needed. To test it, with the lid open run
+`systemctl suspend`, wait 30 s and press a key on the Bluetooth keyboard.
+
+**Apply.** `bash fixes/bluetooth-wake/install.sh` (asks for sudo). If the
+adapter changes, update the ids in `90-ryoku-fixes-bt-wake.rules`
+(`cat .../idVendor .../idProduct` of the device above).
+
+**Undo.** `bash fixes/bluetooth-wake/install.sh --uninstall`.

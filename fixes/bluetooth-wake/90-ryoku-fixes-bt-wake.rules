@@ -1,0 +1,7 @@
+# Let the Bluetooth keyboard and mouse wake the laptop (caelestia-ryoku fix 23).
+# Installed to /etc/udev/rules.d/90-ryoku-fixes-bt-wake.rules.
+#
+# The Intel AX Bluetooth adapter (USB 8087:0026) comes up with USB wakeup
+# disabled, so a paired keyboard or mouse can never wake a suspended laptop.
+# BlueZ already marks them WakeAllowed; this lets the adapter pass the wake on.
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="8087", ATTR{idProduct}=="0026", TEST=="power/wakeup", ATTR{power/wakeup}="enabled"

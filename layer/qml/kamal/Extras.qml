@@ -10,8 +10,8 @@ import "breaks"
 
 // This machine's additions to Caelestia, created once per session from the
 // primary screen's Scene (qml/Scene.qml): the break reminders (their clocks,
-// screens and shortcuts) and the display memory behind the utilities panel's
-// display toggles. Shortcuts are routes of Ryoku's surface bus, as upstream's
+// screens and shortcuts), the display memory behind the utilities panel's
+// display toggles, and the Dark-mode toggle's return to Sun mode. Shortcuts are routes of Ryoku's surface bus, as upstream's
 // are here: bind a chord to `qs -c shell ipc call shell openSurface "" 'caelestia#<name>'`.
 Scope {
     id: root
@@ -20,6 +20,9 @@ Scope {
         Kamal.Breaks.init();
         // Display memory: give a reconnected monitor its own resolution and scale back.
         Kamal.Displays.start();
+        // A Dark-mode toggle made under Sun mode hands Sun back at the next
+        // sunrise or sunset, even if the utilities panel is never opened.
+        Kamal.QuickActions.checkOverride();
     }
 
     Variants {
