@@ -320,6 +320,23 @@ PATCHES = [
      'Quickshell.env("CAELESTIA_RECORDINGS_DIR") || `${videos}/Recordings`',
      'Quickshell.env("CAELESTIA_RECORDINGS_DIR") || RUi.Paths.recordingsDir || `${videos}/Recordings` // kamal: Ryoku recorder folder'),
 
+    # ── toasts: a card destroyed while its toast is open never unlocked it ──
+    # Upstream's C++ Toast::lock connects QObject::destroyed -> unlock; the QML
+    # port doesn't, so a Drawers rebuild (monitor/lid change) left a closed
+    # toast with a dead lock forever, and a new card faded it back in, stuck.
+    ("qml/port/core/Toast.qml",
+     "    function close(): void {\n        closed = true;\n        if (locks.length === 0)",
+     "    function close(): void {\n        closed = true;\n        locks = locks.filter(s => s); // kamal: drop dead cards\n        if (locks.length === 0)"),
+    ("qml/port/core/Toast.qml",
+     "        locks = locks.filter(s => s !== sender);",
+     "        locks = locks.filter(s => s && s !== sender);"),
+    ("qml/modules/utilities/toasts/Toasts.qml",
+     "        Component.onCompleted: modelData.lock(this)\n",
+     "        Component.onCompleted: modelData.lock(this)\n        Component.onDestruction: modelData?.unlock(toast) // kamal: as upstream's destroyed -> unlock\n"),
+    ("qml/modules/utilities/toasts/Toasts.qml",
+     "            Component.onCompleted: running = !toast.previewHidden\n",
+     "            Component.onCompleted: running = !toast.previewHidden && !toast.modelData.closed\n"),
+
     # ── the item's own type test: Quickshell types our layer uses ──
     # JsonAdapter (Quickshell.Io) holds breaks.json / ai-usage.json; IdleMonitor
     # (Quickshell.Wayland) tells the break clocks you are away. Both ship with
