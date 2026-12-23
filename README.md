@@ -87,7 +87,7 @@ layer/behaviour-allowlist.json   reasons for the layer's timers and hyprctl call
 hypr/caelestia.lua    keybind block added to user.lua
 config/caelestia/     starter settings for a first install
 wordmark/  fastfetch/ KAMAL reload cover, boot splash (+ pacman hook), Fastfetch emblem
-fixes/                this laptop's Ryoku fixes; manual, see fixes/README.md
+fixes/                this laptop's Ryoku fixes; manual except the font rule, see fixes/README.md
 ```
 
 ## Credits and license

@@ -156,6 +156,11 @@ step "Installing the KAMAL wordmark (boot splash and shell reload)"
 step "Setting your account picture as the Fastfetch emblem"
 "$HERE/fastfetch/install.sh" || warn "fastfetch emblem failed; re-run fastfetch/install.sh"
 
+# --- 8. fonts --------------------------------------------------------------------
+# The Microsoft fonts themselves need a Windows ISO: fixes/fonts/install.sh.
+step "Smoothing Microsoft fonts in Zen Browser (fix 25)"
+"$HERE/fixes/fonts/install.sh" --rule-only || warn "font rule failed; re-run fixes/fonts/install.sh --rule-only"
+
 step "Done: $ITEM $version"
 cat <<'EOF'
   SUPER + G              notification sidebar

@@ -4,6 +4,7 @@ Fixes for problems hit on this laptop under Ryoku (Arch, Hyprland). They are
 **not** installed by `install.sh`: after a fresh Ryoku install, check each
 symptom first and apply only the fixes that are still needed. A new Ryoku
 release may have fixed the problem, or changed the files a fix hooks into.
+The one exception is fix 25's font rule, which `install.sh` always applies.
 
 **Ryoku 2.0 (2026-12-18).** Every fix was re-checked against Ryoku 2.0.1
 (Hyprland 0.57). The status column says what to do on 2.x. Fixes 1 (conda
@@ -32,6 +33,8 @@ cross-references below still hold.
 | [Files in OpenXplorer](#21-files-in-openxplorer) | sftp links and Caelestia's recording folder button ignore the default file manager | Keep (RyoVM part dropped: RyoVM is gone in 2.0) | `openxplorer/openxplorer-window` |
 | [Lid shut in a bag stays awake](#22-lid-shut-in-a-bag-stays-awake) | Lid shut on battery, laptop runs hot in the bag | Keep | `clamshell/ryoku-lid-guard`, `clamshell/ryoku-lid-guard@.service` |
 | [Docked laptop sleeps through a power cut](#23-docked-laptop-sleeps-through-a-power-cut) | Docked, lid shut: after a power cut the laptop stays asleep; a Bluetooth key or click does nothing until the lid opens | Keep | `bluetooth-wake/` |
+| [Microsoft fonts](#24-microsoft-fonts) | Word and Excel files look wrong: Calibri, Cambria or Segoe UI replaced by another font | Keep | `fonts/install.sh` |
+| [Ugly Calibri in Zen](#25-ugly-calibri-in-zen) | Calibri at small sizes is thin, jagged and badly spaced in Zen Browser | Keep (**automatic**: `install.sh` applies it) | `fonts/20-no-embedded-bitmaps.conf` |
 
 ## 2. AC-awake clamshell
 
@@ -729,3 +732,41 @@ adapter changes, update the ids in `90-ryoku-fixes-bt-wake.rules`
 (`cat .../idVendor .../idProduct` of the device above).
 
 **Undo.** `bash fixes/bluetooth-wake/install.sh --uninstall`.
+
+## 24. Microsoft fonts
+
+**Problem.** Office files and web mail name their fonts but don't include
+them. Without Calibri, Linux used Noto Sans, which is wider, so lines, pages
+and tables broke in different places.
+
+**Check.** `fc-match Calibri` should print `calibri.ttf`.
+
+**Apply.** `bash fixes/fonts/install.sh [windows.iso]` takes the fonts out of a
+Windows 11 ISO (default: the newest `~/Downloads/Win*.iso`) into
+`~/.local/share/fonts/windows/`, then applies fix 25. It skips the extraction
+if Calibri is already there. The fonts are licensed, so they are not kept in
+this repo. Aptos is not in the ISO; copy it in from a machine with Office.
+
+Optional free fallbacks with the same widths:
+`sudo pacman -S --needed ttf-carlito ttf-caladea`.
+
+**Undo.** Delete `~/.local/share/fonts/windows/` and run `fc-cache -f`.
+
+## 25. Ugly Calibri in Zen
+
+**Problem.** With fix 24 in place, Calibri in Zen (seen in Outlook on the web)
+was thin, jagged and unevenly spaced at 11pt and 12pt, but fine at 20pt. The
+Microsoft files embed 1-bit bitmap glyphs for 12-19px, and Zen (Firefox) draws
+those instead of the outlines. Helium looked fine.
+
+**Fix.** A user fontconfig rule turns `embeddedbitmap` off for outline fonts.
+Colour emoji and pure bitmap fonts are untouched.
+
+**Check.** `fc-match Calibri embeddedbitmap` prints `True` if the fix is needed.
+
+**Apply.** Automatic: the main `install.sh` applies it, and so does
+`fixes/fonts/install.sh` after the fonts. For the rule alone, run
+`bash fixes/fonts/install.sh --rule-only`. It does no harm without Zen or the
+fonts, so it is ready whenever they are installed. Quit and reopen Zen after.
+
+**Undo.** `bash fixes/fonts/install.sh --uninstall`.
