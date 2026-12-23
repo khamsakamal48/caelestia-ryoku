@@ -26,23 +26,73 @@ Singleton {
     property string storedMode: ""
     readonly property bool autoMode: storedMode === "sun" || storedMode === "smart"
 
+    // Takes the new mode as stored at once and writes it one write at a time.
+    // Until the last write is done the file may still hold an older mode, so it
+    // is not read (nor the override judged against it) while `writing`.
+    property bool writing
+    property string writtenMode
+
     function setMode(mode: string): void {
-        Quickshell.execDetached(["ryoku-hub", "desktop", "matugen", "set", JSON.stringify({
-                mode
-            })]);
+        root.storedMode = mode;
+        if (!root.writing)
+            root.startWrite();
+    }
+
+    function startWrite(): void {
+        root.writing = true;
+        root.writtenMode = root.storedMode;
+        writer.running = true;
+    }
+
+    function writeDone(): void {
+        if (root.storedMode !== root.writtenMode) {
+            root.startWrite();
+            return;
+        }
+        root.writing = false;
+        modeFile.reload();
+    }
+
+    Process {
+        id: writer
+
+        command: ["ryoku-hub", "desktop", "matugen", "set", JSON.stringify({
+                mode: root.writtenMode
+            })]
+        onRunningChanged: {
+            if (!running)
+                Qt.callLater(root.writeDone);
+        }
+    }
+
+    // Every light/dark switch of this shell comes through here: the quick
+    // toggle, Nexus's Dark theme row and the launcher's light and dark actions.
+    function requestMode(mode: string): void {
+        const o = root.override;
+        if (root.autoMode && (mode === "light" || mode === "dark")) {
+            if (mode === (root.dark ? "dark" : "light"))
+                return;
+            const restore = root.storedMode;
+            root.setMode(mode);
+            root.saveOverride({
+                restore,
+                wrote: mode,
+                until: root.nextSunEdge(Date.now())
+            });
+        } else if (o && root.storedMode === o.wrote && (mode === "light" || mode === "dark")) {
+            // Switching back ends the override: the automatic mode takes over again.
+            if (mode === o.wrote)
+                return;
+            root.clearOverride();
+            root.setMode(o.restore);
+        } else {
+            root.clearOverride();
+            root.setMode(mode);
+        }
     }
 
     function toggleDark(): void {
-        const wrote = root.dark ? "light" : "dark";
-        if (root.autoMode)
-            root.saveOverride({
-                restore: root.storedMode,
-                wrote,
-                until: root.nextSunEdge(Date.now())
-            });
-        else
-            root.clearOverride();
-        root.setMode(wrote);
+        root.requestMode(root.dark ? "light" : "dark");
     }
 
     // "06:58", "6:58 AM" -> seconds after midnight, or -1
@@ -98,7 +148,7 @@ Singleton {
     // mode since (Ryoku Settings), so the override is simply dropped.
     function checkOverride(): void {
         const o = root.override;
-        if (!o || !modeFile.loaded)
+        if (!o || !modeFile.loaded || root.writing)
             return;
         if (root.storedMode !== o.wrote) {
             root.clearOverride();
@@ -119,6 +169,8 @@ Singleton {
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {
+            if (root.writing)
+                return;
             try {
                 root.storedMode = JSON.parse(text()).mode ?? "";
             } catch (e) {}

@@ -116,6 +116,16 @@ PATCHES = [
     # ── utilities panel: extra quick toggles (kamal/services) with hover tips ──
     # Dark mode, night light, airplane, mirror/zoom (only with an external
     # display) and "take a break" are appended after the configured toggles.
+    # The other light/dark switches take the same path as the quick toggle, so
+    # none of them turns Ryoku's Sun or Automatic mode off for good.
+    ("qml/modules/nexus/pages/WallpaperAndStyle.qml", 'import "../common"\n',
+     'import "../common"\nimport "../../../kamal/services" as Kamal\n'),
+    ("qml/modules/nexus/pages/WallpaperAndStyle.qml",
+     'Colours.setMode(checked ? "dark" : "light")', 'Kamal.QuickActions.requestMode(checked ? "dark" : "light")'),
+    ("qml/modules/launcher/services/Actions.qml", 'import "../../../utils"\n',
+     'import "../../../utils"\nimport "../../../kamal/services" as Kamal\n'),
+    ("qml/modules/launcher/services/Actions.qml",
+     "Colours.setMode(command[1])", "Kamal.QuickActions.requestMode(command[1])"),
     ("qml/modules/utilities/cards/Toggles.qml", 'import "../../bar/popouts" as BarPopouts\n',
      'import "../../bar/popouts" as BarPopouts\nimport "../../../kamal/services"\nimport shell.services as R\n'),
     ("qml/modules/utilities/cards/Toggles.qml",
