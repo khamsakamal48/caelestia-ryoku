@@ -98,10 +98,29 @@ if [[ -d $DATA/ryoku/subshells/caelestia ]]; then
     echo "removing the official Caelestia item (this one replaces it)"
     ryostore remove subshells caelestia || warn "could not remove the official caelestia item"
 fi
+# The preset names Caelestia's launcher, so applying it drops the one picked in
+# Ryoku Settings > Desktop > App launcher (Spotlight, say). On a re-run, note
+# the pick and put it back afterwards; a first install takes the preset's.
+launcher_json=$CONFIG/ryoku/launcher.json
+launcher=
+if [[ $(jq -r '.subshell // empty' "$CONFIG/ryoku/shell.json" 2>/dev/null) == "$ITEM" ]]; then
+    launcher=$(jq -r '.variant // empty' "$launcher_json" 2>/dev/null) || launcher=
+fi
 ryostore install subshells "$ITEM" --source "$SOURCE_ID"
 
 if ((APPLY)); then
     ryoku-shell shells apply "$ITEM" "$ITEM-default" || ryoku-shell barstyle "$ITEM"
+    if [[ -n $launcher && $(jq -r '.variant // empty' "$launcher_json") != "$launcher" ]]; then
+        # Same as the Settings page: save the pick, then commit it.
+        tmp=$(mktemp "$launcher_json.XXXXXX")
+        if jq --arg v "$launcher" '.variant = $v' "$launcher_json" > "$tmp" \
+            && chmod 644 "$tmp" && mv "$tmp" "$launcher_json" && ryoku-shell shells commit; then
+            echo "kept your launcher: $launcher"
+        else
+            rm -f "$tmp"
+            warn "could not restore your launcher ($launcher); pick it in Ryoku Settings > Desktop > App launcher"
+        fi
+    fi
 fi
 
 # --- 5. Ryoku 1.x leftovers ---------------------------------------------------

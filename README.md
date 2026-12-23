@@ -21,7 +21,7 @@ Re-run it after pulling this repo. It:
 1. Installs the few packages the extras use (`libqalculate`, Material Symbols, Cascadia Code Nerd, `python-pillow`, `python-numpy`). `openvpn3` (AUR) is optional, for the VPN toggle.
 2. Builds the item into `store/` (generated, not committed). Ryostore's own validation, behaviour lint, the item's tests and a QML compile check all run.
 3. On first run, copies 1.x settings from `~/.config/caelestia` to `~/.config/ryoku/caelestia` (shell.json with its asset paths, `breaks.json`, `ai-usage.json`, the tray glyphs) and the break and display state from `~/.local/state/caelestia`. The old folders are left as a backup.
-4. Adds `store/` as the Ryostore source **Kamal** (once), removes the official `caelestia` item (they share contribution ids), installs `kcaelestia` and applies its default preset.
+4. Adds `store/` as the Ryostore source **Kamal** (once), removes the official `caelestia` item (they share contribution ids), installs `kcaelestia` and applies its default preset. A re-run keeps the launcher you picked in Ryoku Settings > Desktop > App launcher.
 5. Cleans up the 1.x install: the `Sidebar.qml` and `BarProducts.qml` forks, the old bar-style folders, and (after asking) the old C++ plugin in `/usr/lib/qt6/qml/Caelestia`. It lists the 1.x-only packages you can remove.
 6. Writes the keybind block in `~/.config/hypr/user.lua`.
 7. Installs the KAMAL wordmark and the Fastfetch emblem (below).
