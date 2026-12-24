@@ -98,12 +98,16 @@ if [[ -d $DATA/ryoku/subshells/caelestia ]]; then
     echo "removing the official Caelestia item (this one replaces it)"
     ryostore remove subshells caelestia || warn "could not remove the official caelestia item"
 fi
-# The preset names Caelestia's launcher, so applying it drops the one picked in
-# Ryoku Settings > Desktop > App launcher (Spotlight, say). On a re-run, note
-# the pick and put it back afterwards; a first install takes the preset's.
+# The preset names Caelestia's launcher, lock screen, recording indicator and
+# quick settings, so applying it drops the ones picked in Ryoku Settings
+# (Spotlight, or Ryoku's own lock screen, say). On a re-run, note the picks and
+# put them back afterwards; a first install takes the preset's.
 launcher_json=$CONFIG/ryoku/launcher.json
+shell_json=$CONFIG/ryoku/shell.json
 launcher=
-if [[ $(jq -r '.subshell // empty' "$CONFIG/ryoku/shell.json" 2>/dev/null) == "$ITEM" ]]; then
+designs='{}'
+if [[ $(jq -r '.subshell // empty' "$shell_json" 2>/dev/null) == "$ITEM" ]]; then
+    designs=$(jq -c '.designs // {}' "$shell_json" 2>/dev/null) || designs='{}'
     launcher=$(jq -r '.variant // empty' "$launcher_json" 2>/dev/null) || launcher=
 fi
 ryostore install subshells "$ITEM" --source "$SOURCE_ID"
@@ -119,6 +123,21 @@ if ((APPLY)); then
         else
             rm -f "$tmp"
             warn "could not restore your launcher ($launcher); pick it in Ryoku Settings > Desktop > App launcher"
+        fi
+    fi
+    # The other parts live in shell.json's designs. Write them under the lock
+    # Ryoku's own writers take, so a settings change cannot be lost.
+    if ! jq -e --argjson d "$designs" '(.designs // {}) as $now | $now + $d == $now' "$shell_json" >/dev/null; then
+        tmp=$(mktemp "$shell_json.XXXXXX")
+        if (
+            flock 9
+            jq --argjson d "$designs" '.designs = (.designs // {}) + $d' "$shell_json" > "$tmp" \
+                && chmod 644 "$tmp" && mv "$tmp" "$shell_json"
+        ) 9>>"$shell_json.lock" && ryoku-shell shells commit; then
+            echo "kept your picked parts: $(jq -r 'to_entries | map("\(.key)=\(.value)") | join(", ")' <<<"$designs")"
+        else
+            rm -f "$tmp"
+            warn "could not restore your picked parts; check Ryoku Settings > Lock screen, Quick settings and Notifications"
         fi
     fi
 fi
