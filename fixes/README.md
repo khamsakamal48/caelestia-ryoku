@@ -36,6 +36,7 @@ cross-references below still hold.
 | [Microsoft fonts](#24-microsoft-fonts) | Word and Excel files look wrong: Calibri, Cambria or Segoe UI replaced by another font | Keep | `fonts/install.sh` |
 | [Ugly Calibri in Zen](#25-ugly-calibri-in-zen) | Calibri at small sizes is thin, jagged and badly spaced in Zen Browser | Keep (**automatic**: `install.sh` applies it) | `fonts/20-no-embedded-bitmaps.conf` |
 | [Screen wakes by itself](#26-screen-wakes-by-itself) | Idle and locked: the monitor lights up with the lock screen every few minutes | Keep until Ryoku ships it (steps aside by itself) | `idle-screen/`, `lock/lock-surface-watchdog.sh` |
+| [Ryoport files in OpenXplorer](#27-ryoport-files-in-openxplorer) | Ryoport's Files button on a server opens nothing, or opens Nautilus | Keep until Ryoport uses the default file manager | `openxplorer/nautilus` |
 
 ## 2. AC-awake clamshell
 
@@ -813,3 +814,47 @@ reconnects. Tested in a nested Hyprland with a display that drops and returns;
 not yet seen through a real BenQ standby.
 
 **Undo.** `bash fixes/idle-screen/install.sh --uninstall`.
+
+## 27. Ryoport files in OpenXplorer
+
+**Problem.** The Files button on a server in Ryoport (seen in 2.2.4) opened
+nothing, although Ryoport logged "Opened files on ...". Two causes:
+
+1. Ryoport runs `nautilus` whenever it is installed and only falls back to
+   `xdg-open`, so the default file manager from fix 21 is ignored.
+2. It passes the SSH alias as the host, e.g. `sftp://My_Server/`. gvfs
+   lowercases hosts, but `Host` aliases in `~/.ssh/config` are case-sensitive,
+   so an alias with capitals fails with "Hostname not known".
+
+**Check.** With an alias that has capitals, this prints "Hostname not known":
+
+```sh
+gio mount sftp://My_Server/
+```
+
+For the first cause, look at `OpenSFTP` in Ryoport's `internal/launch/launch.go`:
+the fix is needed while it looks for `nautilus`.
+
+**Fix.** A `nautilus` shim in `~/.local/bin`, which comes before `/usr/bin` in
+Ryoport's PATH. A single `sftp://` link goes to fix 21's `openxplorer-window`;
+an alias with capitals is first resolved to `user@hostname:port` with `ssh -G`.
+Everything else goes to `/usr/bin/nautilus`.
+
+**Apply.** Needs fix 21. No restart of Ryoport needed:
+
+```sh
+install -Dm755 fixes/openxplorer/nautilus ~/.local/bin/nautilus
+```
+
+**Keys.** A resolved alias is reached by its address, so its `IdentityFile` no
+longer applies. If the server needs a specific key, add a `Host` block for the
+address too, in its own file under `~/.ssh/config.d/` (Ryoport rewrites
+`config.d/ryoport`):
+
+```
+Host 203.0.113.10
+    User me
+    IdentityFile ~/.ssh/my-key.pem
+```
+
+**Undo.** Delete `~/.local/bin/nautilus`.

@@ -1,0 +1,31 @@
+#!/bin/sh
+# Ryoport's Files button hardcodes `nautilus sftp://<ssh alias>/` when nautilus
+# is installed. Send a lone sftp:// link to OpenXplorer instead; anything else
+# goes to the real Nautilus. Delete this file to undo.
+#
+# gvfs lowercases the host, but ssh Host aliases are case-sensitive, so an
+# alias with capitals (My_Server) is first resolved to user@hostname:port.
+if [ "$#" -eq 1 ]; then
+    case $1 in
+        sftp://*)
+            uri=$1
+            rest=${uri#sftp://}
+            host=${rest%%/*}
+            case $rest in */*) path=/${rest#*/} ;; *) path=/ ;; esac
+            case $host in
+                *@*|*:*|-*|'') ;;
+                *[A-Z]*)
+                    cfg=$(ssh -G -- "$host" 2>/dev/null </dev/null) || cfg=
+                    get() { printf '%s\n' "$cfg" | awk -v k="$1" '$1==k{print $2; exit}'; }
+                    name=$(get hostname) user=$(get user) port=$(get port)
+                    case $name in *:*) name="[$name]" ;; esac
+                    if [ -n "$name" ]; then
+                        uri="sftp://${user:+$user@}$name"
+                        [ "${port:-22}" = 22 ] || uri="$uri:$port"
+                        uri=$uri$path
+                    fi ;;
+            esac
+            exec "$HOME/.local/bin/openxplorer-window" "$uri" ;;
+    esac
+fi
+exec /usr/bin/nautilus "$@"
