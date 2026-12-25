@@ -35,6 +35,7 @@ cross-references below still hold.
 | [Docked laptop sleeps through a power cut](#23-docked-laptop-sleeps-through-a-power-cut) | Docked, lid shut: after a power cut the laptop stays asleep; a Bluetooth key or click does nothing until the lid opens | Keep | `bluetooth-wake/` |
 | [Microsoft fonts](#24-microsoft-fonts) | Word and Excel files look wrong: Calibri, Cambria or Segoe UI replaced by another font | Keep | `fonts/install.sh` |
 | [Ugly Calibri in Zen](#25-ugly-calibri-in-zen) | Calibri at small sizes is thin, jagged and badly spaced in Zen Browser | Keep (**automatic**: `install.sh` applies it) | `fonts/20-no-embedded-bitmaps.conf` |
+| [Screen wakes by itself](#26-screen-wakes-by-itself) | Idle and locked: the monitor lights up with the lock screen every few minutes | Keep until Ryoku ships it (steps aside by itself) | `idle-screen/`, `lock/lock-surface-watchdog.sh` |
 
 ## 2. AC-awake clamshell
 
@@ -770,3 +771,45 @@ Colour emoji and pure bitmap fonts are untouched.
 fonts, so it is ready whenever they are installed. Quit and reopen Zen after.
 
 **Undo.** `bash fixes/fonts/install.sh --uninstall`.
+
+## 26. Screen wakes by itself
+
+**Problem.** Docked and idle on AC, the monitor kept lighting up with the lock
+screen, 9 times between 17:24 and 19:34 on 2026-12-25, with no input. The
+laptop was not asleep: on AC only the screen turns off (11 minutes), because
+fix 16 turned AC suspend off. Two things woke the screen:
+
+1. The BenQ drops its HDMI link for about 0.35 s when it enters deep standby,
+   40 s to 16 minutes after the screen turns off. Hyprland brings the display
+   back powered on.
+2. Wispr Flow re-shows its status pill 2 s after a monitor change. Hyprland
+   restarts the idle timers whenever a window maps (`setInhibit()` resets them
+   even when nothing changed), so `ryoku-idle` took it for the user coming back
+   and left the screen on for another 11 minutes.
+
+**Check.** With nobody at the keyboard, these come in pairs seconds apart:
+
+```sh
+journalctl --user -b | grep -E 'removed iface|Resumed: rule'
+```
+
+**Fix.** A patched `ryoku-idle`. While the screens are off, a second `hypridle`
+listens for real input only and decides when to wake them. A `monitor.added`
+hook in `user.lua` runs `ryoku-idle output-sync`, which turns a reconnected
+display off again. The watchdog of fix 17 now also replaces a lock client while
+the display is off, so the lock screen is ready on waking.
+
+**Apply.** No sudo needed:
+
+```sh
+bash fixes/idle-screen/install.sh
+install -Dm755 fixes/lock/lock-surface-watchdog.sh ~/.local/bin/lock-surface-watchdog
+systemctl --user restart lock-surface-watchdog
+```
+
+The drop-in and the hook use the packaged `ryoku-idle` again once it has
+`output-sync`. The monitor's own light may still blink briefly when it
+reconnects. Tested in a nested Hyprland with a display that drops and returns;
+not yet seen through a real BenQ standby.
+
+**Undo.** `bash fixes/idle-screen/install.sh --uninstall`.

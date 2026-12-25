@@ -42,6 +42,13 @@ live_outputs() {
     | jq -r '.[] | select(.disabled | not) | select(.dpmsStatus) | select(.name != "FALLBACK") | .name'
 }
 
+# Enabled outputs, powered or not. A client that lost every output can be
+# replaced while the screens are idle-off, so the lock is ready on waking.
+real_outputs() {
+  hyprctl monitors -j 2>/dev/null \
+    | jq -r '.[] | select(.disabled | not) | select(.name != "FALLBACK") | .name'
+}
+
 # Print the live outputs whose composited frame is exactly black.
 black_outputs() {
   local o
@@ -66,7 +73,7 @@ check() {
   local pid reason="" blank1 blank2 now age
   pid=$(pgrep -o -f "$pattern") || { strikes=0; return 0; }   # not locked
   # Only act once a real output is back; with none, a new client is no better.
-  [ -n "$(live_outputs)" ] || return 0
+  [ -n "$(real_outputs)" ] || return 0
   # Give a freshly started client time to draw its first frame.
   age=$(ps -o etimes= -p "$pid" 2>/dev/null | tr -d ' ')
   [ "${age:-0}" -ge 15 ] || return 0
