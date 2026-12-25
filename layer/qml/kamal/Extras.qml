@@ -50,6 +50,22 @@ Scope {
         onPressed: Kamal.Breaks.startNow("movement")
     }
 
+    // Super+Shift+K: open the utilities panel and search for wireless displays;
+    // pressed again, close it.
+    CustomShortcut {
+        name: "wirelessdisplay"
+        description: "Show the screen on a wireless display"
+        onPressed: {
+            const screen = Quickshell.screens.find(s => s.name === Hypr.focusedMonitor?.name) ?? Quickshell.screens[0];
+            const state = screen ? ShellState.forScreen(screen) : null;
+            if (!state)
+                return;
+            state.utilities = !state.utilities;
+            if (state.utilities)
+                Kamal.WirelessDisplay.scan();
+        }
+    }
+
     // `qs -c shell ipc call breaks status`, `... start movement|eyes`, `... skip`, `... snooze`.
     IpcHandler {
         function start(kind: string): void {

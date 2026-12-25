@@ -8,6 +8,7 @@ end
 hl.bind("SUPER + G", caelestia("sidebar"))             -- notification sidebar
 hl.bind("SUPER + I", caelestia("nexus"))               -- Nexus settings
 hl.bind("SUPER + SHIFT + B", caelestia("breaknow"))    -- take a movement break now
+hl.bind("SUPER + SHIFT + K", caelestia("wirelessdisplay")) -- show the screen on a TV (Miracast)
 -- Held while a movement break is committed: a submap whose only bind is the
 -- break shortcut (a no-op mid-break; Hyprland drops an empty submap), so no
 -- other shortcut reaches the desktop under the break screen. The shell resets it.

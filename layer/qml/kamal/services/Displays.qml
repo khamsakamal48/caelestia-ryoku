@@ -29,7 +29,7 @@ Singleton {
     property var memory: ({})
 
     readonly property var internal: monitors.find(m => root.isInternal(m.name) && !m.disabled) ?? null
-    readonly property var externals: monitors.filter(m => !root.isInternal(m.name) && !m.disabled)
+    readonly property var externals: monitors.filter(m => !root.isInternal(m.name) && !root.isVirtual(m.name) && !m.disabled)
     readonly property bool hasExternal: externals.length > 0
     readonly property bool mirrored: monitors.some(m => m.mirror && m.mirror !== "none")
     // The screen the zoom toggle acts on: the focused external, else the first.
@@ -57,6 +57,12 @@ Singleton {
 
     function isInternal(name: string): bool {
         return /^(eDP|LVDS|DSI)-/.test(name);
+    }
+
+    // The screen a wireless display extends onto (cast/kamal-cast): not a cabled
+    // monitor, so it gets no toggles and no memory.
+    function isVirtual(name: string): bool {
+        return name.startsWith("HEADLESS-");
     }
 
     function refresh(): void {
@@ -220,7 +226,7 @@ Singleton {
             return;
         }
         for (const s of applied?.monitors ?? []) {
-            if (!s.id || s.disabled || (s.mirror && s.mirror !== "none") || isInternal(s.output ?? ""))
+            if (!s.id || s.disabled || (s.mirror && s.mirror !== "none") || isInternal(s.output ?? "") || isVirtual(s.output ?? ""))
                 continue;
             if (!parseMode(s.mode))
                 continue;

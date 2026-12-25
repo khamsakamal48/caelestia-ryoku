@@ -187,14 +187,18 @@ sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}' "$userlua"   # no trailing blank lines
 hyprctl reload >/dev/null || warn "hyprctl reload failed; log out and back in to load the keybinds"
 [[ -z $(hyprctl configerrors 2>/dev/null | grep -v '^$') ]] || warn "Hyprland reports config errors: hyprctl configerrors"
 
-# --- 7. KAMAL wordmark and the Fastfetch emblem ----------------------------------
+# --- 7. wireless display ----------------------------------------------------------
+step "Wireless display (Miracast)"
+"$HERE/cast/install.sh" || warn "wireless display setup failed; re-run cast/install.sh"
+
+# --- 8. KAMAL wordmark and the Fastfetch emblem ----------------------------------
 step "Installing the KAMAL wordmark (boot splash and shell reload)"
 "$HERE/wordmark/install.sh" || warn "wordmark install failed; re-run wordmark/install.sh"
 
 step "Setting your account picture as the Fastfetch emblem"
 "$HERE/fastfetch/install.sh" || warn "fastfetch emblem failed; re-run fastfetch/install.sh"
 
-# --- 8. fonts --------------------------------------------------------------------
+# --- 9. fonts --------------------------------------------------------------------
 # The Microsoft fonts themselves need a Windows ISO: fixes/fonts/install.sh.
 step "Smoothing Microsoft fonts in Zen Browser (fix 25)"
 "$HERE/fixes/fonts/install.sh" --rule-only || warn "font rule failed; re-run fixes/fonts/install.sh --rule-only"
@@ -204,6 +208,7 @@ cat <<'EOF'
   SUPER + G              notification sidebar
   SUPER + I              Nexus (Caelestia settings)
   SUPER + SHIFT + B      take a movement break now
+  SUPER + SHIFT + K      show the screen on a TV (Miracast)
   SUPER + Escape         Ryoku Controls, as a drawer on the right border
 Back to another shell: Ryoku Settings > Subshells, or ryoku-shell barstyle <id>.
 Uninstall: ryostore remove subshells kcaelestia && ryostore sources remove kamal

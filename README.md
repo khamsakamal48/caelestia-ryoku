@@ -24,13 +24,15 @@ Re-run it after pulling this repo. It:
 4. Adds `store/` as the Ryostore source **Kamal** (once), removes the official `caelestia` item (they share contribution ids), installs `kcaelestia` and applies its default preset. A re-run keeps the parts you picked in Ryoku Settings: app launcher, lock screen, quick settings and the rest.
 5. Cleans up the 1.x install: the `Sidebar.qml` and `BarProducts.qml` forks, the old bar-style folders, and (after asking) the old C++ plugin in `/usr/lib/qt6/qml/Caelestia`. It lists the 1.x-only packages you can remove.
 6. Writes the keybind block in `~/.config/hypr/user.lua`.
-7. Installs the KAMAL wordmark and the Fastfetch emblem (below).
+7. Installs the wireless display helper (`cast/install.sh`), and asks before switching the Wi-Fi backend if it is still iwd.
+8. Installs the KAMAL wordmark and the Fastfetch emblem (below).
 
 | Keys | Action |
 |---|---|
 | `SUPER + G` | Notification sidebar |
 | `SUPER + I` | Nexus (Caelestia settings), floating |
 | `SUPER + SHIFT + B` | Take a movement break now |
+| `SUPER + SHIFT + K` | Utilities panel, searching for wireless displays (TVs) |
 | `SUPER + Escape` | Ryoku Controls, as a drawer in Caelestia's frame |
 
 The keybinds are routes on Ryoku's surface bus (`ryoku-shell ipc call shell openSurface '' 'caelestia#<name>'`); under another shell they do nothing.
@@ -44,11 +46,24 @@ Added by `layer/`:
 - **Controls drawer**: Ryoku's own Controls content, unchanged, drawn as a drawer on the right border of Caelestia's frame. It is the item's `sidebar` contribution, so Ryoku's own Super+Escape opens it; the contribution hands the request to the frame and closes Ryoku's host straight away.
 - **AI usage**: a dashboard tab and a tile under the media card, with Claude plan limits and daily tokens from a dario proxy pool or this machine's `~/.cache/claude-usage.json`. Settings are in Nexus > Panels > Dashboard (`ai-usage.json`). Ryoku 2.0 dropped its `ryoku-ai-usage` collector, so the local source only shows what something else writes there; the proxy source is unaffected.
 - **Extra quick toggles** in the utilities panel, with hover tips: light/dark, night light, airplane mode, display mirror and zoom (only with an external display; each display's resolution and scale are remembered in `~/.local/state/ryoku/caelestia/displays.json`), and "take a break". The VPN toggle keeps polling after `openvpn3`'s browser login.
+- **Wireless display**: a card in the utilities panel that shows the screen on a Miracast TV, as Win+K does on Windows; see below.
 - **Break reminders**: GNOME-style wellbeing breaks in Caelestia's look. **Eye breaks** (every 20 min of screen time, look away for 20 s) dim the screen with a countdown and close by themselves. **Movement breaks** (every 50 min, 10 min away) show a heads-up card a minute before, then cover every screen with "Time for a walk" and a countdown. For the first 20 s you can **Snooze** or **Skip** without a password, since you're plainly at the desk. After that the break is committed: shortcuts are held off (an empty Hyprland submap) and the opaque cover becomes an away sign for anyone passing ("Kamal is on a break · back in about 8 min, around 1:42 AM", the first name from your account). Any key or click, or the end of the break, locks the session through Ryoku's own lock, so the desktop is never left open while you walk. Being away (idle or locked) for a break's length counts as that break, and breaks wait while the mic or camera is in use or a fullscreen app is focused. Take one any time with `SUPER + SHIFT + B` or the walking-figure quick toggle in the utilities panel. Settings are in Nexus > Breaks (stored in `~/.config/ryoku/caelestia/breaks.json`); `ryoku-shell ipc call breaks status` shows the next break. If the shell crashes or reloads mid-break, it locks on restart (`$XDG_RUNTIME_DIR/caelestia-break.committed`).
 - **Tray** reads Ryoku's tray daemon instead of Quickshell's SystemTray, so an app that quits doesn't leave a stale icon. `bar.tray.iconSubs` still works (see `fixes/README.md`, fix 8).
 - **Small things**: your full name beside your photo in the dashboard (Nexus > Panels > Dashboard), a session-menu image picker (Nexus > Panels), real hibernate in the session menu (the port only suspends), the recordings list follows Ryoku's recorder folder, and the recorder card's title wraps.
 
 Not carried over from 1.x, because the port now does it or Ryoku 2.0 changed it: the Notifs mirror and `NotifPopups.qml` (Caelestia runs its own notification server, so Do Not Disturb and history are Caelestia's), the launcher and Nexus trims (the port wires wallpaper and schemes to Ryoku), the lyrics fallback, the OSD-on-keys, Caps/Num Lock and adapter patches.
+
+## Wireless display (Miracast)
+
+Open Screen Share / Screen Mirroring on the TV, press `SUPER + SHIFT + K` (or Search on the card in the utilities panel), choose **Mirror** or **Extend**, and click the TV. Accept on the TV if it asks. Mirror sends the focused screen with sound; Extend adds a virtual 1080p screen to the right (`HEADLESS-TV`), which exists only while casting.
+
+[FluxCast](https://github.com/IlyaP358/fluxcast) (`yay -S fluxcast`) does the casting. `cast/kamal-cast`, installed to `~/.local/bin`, searches with it and runs the cast as the user service `kamal-cast`, so a shell reload does not cut it.
+
+- **Wi-Fi backend**: NetworkManager must use `wpa_supplicant`; iwd finds displays but cannot connect to them. Switch with `ryoku-wifi-backend wpa_supplicant` or in Ryoku Settings > Wi-Fi & internet.
+- **Internet is very slow while casting** when the TV link and the Wi-Fi are on different channels, because one radio serves both (the card says so). At home, setting the router's 5 GHz channel to 149-161 should let them share one; this has not been tested here.
+- **Limits**: 1080p at 30 fps, encoded on the CPU (about 1.3 cores); no copy-protected video; Chromecast-only and AirPlay-only TVs are not found.
+- **It fails**: the TV sometimes ignores a request, so try again. FluxCast's log of the last cast is `$XDG_RUNTIME_DIR/kamal-cast/cast.log`; `fluxcast --doctor` checks the system.
+- **Undo**: `cast/install.sh --uninstall`, `ryoku-wifi-backend iwd`, and remove the `fluxcast` package.
 
 ## KAMAL wordmark and Fastfetch emblem
 
@@ -86,6 +101,7 @@ layer/patches.py      anchored edits to official files
 layer/behaviour-allowlist.json   reasons for the layer's timers and hyprctl calls (Ryostore lint)
 hypr/caelestia.lua    keybind block added to user.lua
 config/caelestia/     starter settings for a first install
+cast/                 wireless display helper (Miracast, on FluxCast)
 wordmark/  fastfetch/ KAMAL reload cover, boot splash (+ pacman hook), Fastfetch emblem
 fixes/                this laptop's Ryoku fixes; manual except the font rule, see fixes/README.md
 ```

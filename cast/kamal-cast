@@ -1,0 +1,310 @@
+#!/usr/bin/python3 -I
+"""Wireless display (Miracast) for the utilities panel, on top of FluxCast.
+
+  kamal-cast scan                              nearby displays, as JSON
+  kamal-cast start MAC NAME mirror|extend      cast, as the user service kamal-cast
+  kamal-cast stop                              end the cast
+  kamal-cast status                            current state, as JSON
+
+FluxCast (AUR) does the Miracast work. This runs it as a user service, so a
+shell reload does not cut the cast, and turns its log into one state file,
+$XDG_RUNTIME_DIR/kamal-cast/state.json, which the panel watches:
+  {"state": "idle|connecting|casting|failed", "name", "mode", "message", "slowNet"}
+Extend casts a virtual Hyprland screen, which exists only while casting.
+FluxCast's own log of the last cast is next to it: cast.log.
+"""
+import contextlib
+import json
+import os
+import re
+import select
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+FLUXCAST = "/opt/fluxcast"
+UNIT = "kamal-cast.service"
+VIRTUAL = "HEADLESS-TV"
+CONNECT_TIMEOUT = 110  # up to 3 searches of 8 s, 35 s to connect, the TV's prompt
+DIR = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "kamal-cast"
+STATE = DIR / "state.json"
+LOG = DIR / "cast.log"
+IDLE = {"state": "idle", "name": "", "mode": "", "message": "", "slowNet": False}
+TV_NAME = re.compile(r"\b(tv|bravia|webos|tizen|roku|chromecast|projector|display|miracast)\b", re.I)
+
+
+def out(*argv, timeout=10):
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def read_state():
+    try:
+        return {**IDLE, **json.loads(STATE.read_text())}
+    except (OSError, ValueError):
+        return dict(IDLE)
+
+
+def write_state(**kw):
+    DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps({**IDLE, **kw}))
+    tmp.replace(STATE)
+
+
+def unit_active():
+    return out("systemctl", "--user", "show", UNIT, "-p", "ActiveState", "--value").strip() \
+        in ("active", "activating", "deactivating")
+
+
+def not_ready():
+    """Why casting cannot work right now, in the user's words, or ''."""
+    if not os.path.isfile(f"{FLUXCAST}/main.py"):
+        return "FluxCast is not installed. Run: yay -S fluxcast"
+    if out("ryoku-wifi-backend", "get").strip() == "iwd":
+        return "Casting needs the wpa_supplicant Wi-Fi backend. Change it in Ryoku Settings > Wi-Fi & internet"
+    if out("nmcli", "-t", "radio", "wifi").strip() == "disabled":
+        return "Wi-Fi is off. Turn it on to find displays"
+    if ":wifi-p2p:" not in out("nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device"):
+        return "This Wi-Fi adapter does not offer Wi-Fi Direct right now"
+    return ""
+
+
+# ── scan ─────────────────────────────────────────────────────────────────────
+
+def scan():
+    error = not_ready()
+    if not error and unit_active():
+        error = "Stop casting before searching again"
+    if error:
+        return {"displays": [], "error": error}
+    sys.path.insert(0, FLUXCAST)
+    try:
+        with contextlib.redirect_stdout(sys.stderr):  # it prints progress
+            from wfd import active_scan
+            peers = active_scan(timeout=8)
+    except Exception as exc:
+        return {"displays": [], "error": f"Search failed: {exc}"}
+    displays = []
+    for p in peers:
+        if not re.fullmatch(r"[0-9a-fA-F:]{17}", p.address):
+            continue
+        # Not advertising as a receiver: another sender, a printer, or a TV
+        # that is not in its screen-share mode. Only the last is worth showing.
+        if not p.wfd_capable and (p.wfd_device_type is not None or not TV_NAME.search(p.name)):
+            continue
+        displays.append({
+            "address": p.address,
+            "name": re.sub(r"^\[(\w+)\]\s*", r"\1 ", p.name).strip() or p.address,
+            "ready": bool(p.wfd_capable) and p.is_group_owner is not True and p.offers_push_button is not False,
+        })
+    displays.sort(key=lambda d: (not d["ready"], d["name"].lower()))
+    return {"displays": displays, "error": ""}
+
+
+# ── the virtual screen ───────────────────────────────────────────────────────
+
+def monitors():
+    try:
+        return json.loads(out("hyprctl", "monitors", "-j"))
+    except ValueError:
+        return []
+
+
+def remove_virtual():
+    if any(m["name"] == VIRTUAL for m in monitors()):
+        out("hyprctl", "output", "remove", VIRTUAL)
+
+
+def add_virtual():
+    remove_virtual()
+    out("hyprctl", "output", "create", "headless", VIRTUAL)
+    # Ryoku's hotplug hook lays the screens out in a row; it goes on the right.
+    out("hyprctl", "eval", f'hl.monitor({{ output = "{VIRTUAL}", mode = "1920x1080@60", '
+                           'position = "auto-right", scale = 1 })')
+    # FluxCast finds screens through Xwayland's xrandr, which follows a moment later.
+    for _ in range(20):
+        if re.search(rf"^{VIRTUAL} connected.* 1920x1080\+", out("xrandr", "--query"), re.M):
+            return True
+        time.sleep(0.25)
+    return False
+
+
+# ── the cast (inside the service) ────────────────────────────────────────────
+
+def p2p_interface():
+    return next((i for i in os.listdir("/sys/class/net") if re.match(r"p2p-.+-\d+$", i)), None)
+
+
+def shares_radio():
+    """True when the TV link and the Wi-Fi are on different channels: the one
+    radio then hops between them and the internet connection suffers."""
+    chan = {}
+    iface = None
+    for line in out("iw", "dev").splitlines():
+        s = line.strip()
+        if s.startswith("Interface "):
+            iface = s.split()[1]
+        elif s.startswith("channel ") and iface:
+            chan["p2p" if iface.startswith("p2p-") else "wifi"] = s.split()[1]
+    return "p2p" in chan and "wifi" in chan and chan["p2p"] != chan["wifi"]
+
+
+def explain(error):
+    if "No peer matched" in error or "No Wi-Fi Direct peers" in error:
+        return "The display is no longer there. Open its screen-share mode and search again"
+    if "activation" in error or "deactivated" in error:
+        return "The display did not accept the connection. Open its screen-share mode and try again"
+    return re.sub(r"\s+", " ", error)[:160]
+
+
+class Stopped(Exception):
+    pass
+
+
+def run(address, name, mode):
+    def on_term(*_):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)  # once: let the cleanup finish
+        raise Stopped
+
+    signal.signal(signal.SIGTERM, on_term)
+    info = {"name": name, "mode": mode}
+    final = dict(IDLE)
+    proc = None
+    try:
+        write_state(state="connecting", **info)
+        if mode == "extend":
+            if not add_virtual():
+                raise RuntimeError("Could not create the extra screen")
+            screen = VIRTUAL
+        else:
+            real = [m for m in monitors() if m["name"] != VIRTUAL]
+            screen = next((m["name"] for m in real if m["focused"]), real[0]["name"] if real else None)
+            if not screen:
+                raise RuntimeError("No screen to mirror")
+        proc = subprocess.Popen(
+            ["/usr/bin/fluxcast", "--protocol", "wfd", "--wfd-peer", address, "--wfd-timeout", "8",
+             "--monitor", screen, "--output-res", "1920x1080", "--fps", "30"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            env={**os.environ, "PYTHONUNBUFFERED": "1"})
+        final = follow(proc, info)
+    except Stopped:
+        pass
+    except Exception as exc:
+        final = {"state": "failed", **info, "message": str(exc)}
+    finally:
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        if proc and proc.poll() is None:
+            proc.terminate()  # FluxCast closes the session and the Wi-Fi Direct link
+            try:
+                proc.communicate(timeout=20)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        remove_virtual()
+        write_state(**final)
+
+
+def follow(proc, info):
+    """Read FluxCast's log until the cast ends; returns the final state."""
+    casting = False
+    error = ""
+    deadline = time.monotonic() + CONNECT_TIMEOUT
+    pending = b""
+    failed = {"state": "failed", **info}
+    lost = {**failed, "message": "The display ended the connection"}
+    with LOG.open("wb", buffering=0) as log:
+        while True:
+            if select.select([proc.stdout], [], [], 2)[0]:
+                chunk = os.read(proc.stdout.fileno(), 65536)
+                if not chunk:
+                    return {**failed, "message": explain(error) or "Casting stopped unexpectedly"}
+                log.write(chunk)
+                *lines, pending = (pending + chunk).split(b"\n")
+                for raw in lines:
+                    line = raw.decode(errors="replace")
+                    if "PLAY accepted" in line:
+                        casting = True
+                        write_state(state="casting", slowNet=shares_radio(), **info)
+                    elif "] ERROR: " in line:
+                        error = line.split("] ERROR: ", 1)[1]
+                    elif casting and ("TV disconnected from" in line or "Socket closed" in line):
+                        return lost
+                    elif casting and "RTP sender is not healthy" in line:
+                        return {**failed, "message": "Screen capture stopped. Try again"}
+            if casting and not p2p_interface():
+                return lost
+            if not casting and time.monotonic() > deadline:
+                return {**failed, "message": explain(error) or "The display did not start showing the picture. Try again"}
+
+
+def cleanup():
+    """ExecStopPost: whatever ended the service, leave nothing behind."""
+    remove_virtual()
+    if p2p_interface():  # FluxCast was killed before it could disconnect
+        for line in out("nmcli", "-t", "-f", "DEVICE,TYPE", "device").splitlines():
+            if line.endswith(":wifi-p2p"):
+                out("nmcli", "device", "disconnect", line.rsplit(":", 1)[0])
+    if read_state()["state"] in ("connecting", "casting"):
+        write_state(state="failed", message="Casting stopped unexpectedly")
+
+
+# ── commands ─────────────────────────────────────────────────────────────────
+
+def start(address, name, mode):
+    if not re.fullmatch(r"[0-9a-fA-F:]{17}", address) or mode not in ("mirror", "extend"):
+        sys.exit("usage: kamal-cast start MAC NAME mirror|extend")
+    if unit_active():
+        sys.exit("already casting")
+    name = re.sub(r"[\x00-\x1f]", "", name)[:80] or address
+    error = not_ready()
+    if error:
+        write_state(state="failed", name=name, mode=mode, message=error)
+        sys.exit(error)
+    write_state(state="connecting", name=name, mode=mode)
+    me = os.path.realpath(__file__)
+    r = subprocess.run(
+        ["systemd-run", "--user", "--quiet", "--collect", "--expand-environment=no", f"--unit={UNIT}",
+         "--description=Wireless display", "-p", "TimeoutStopSec=30", "-p", "KillMode=mixed",
+         "-p", f"ExecStopPost={me} cleanup",
+         "--", me, "run", address, name, mode], capture_output=True, text=True)
+    if r.returncode:
+        write_state(state="failed", name=name, mode=mode, message="Could not start casting")
+        sys.exit(r.stderr.strip())
+
+
+def status():
+    s = read_state()
+    if s["state"] in ("connecting", "casting") and not unit_active():
+        s = dict(IDLE)
+        write_state(**s)
+    elif not STATE.exists():
+        write_state(**s)
+    return s
+
+
+def main():
+    match sys.argv[1:]:
+        case ["scan"]:
+            print(json.dumps(scan()))
+        case ["start", address, name, mode]:
+            start(address, name, mode)
+        case ["stop"]:
+            if unit_active():
+                subprocess.run(["systemctl", "--user", "stop", UNIT], check=True)
+            write_state(**IDLE)
+        case ["status"]:
+            print(json.dumps(status()))
+        case ["run", address, name, mode]:
+            run(address, name, mode)
+        case ["cleanup"]:
+            cleanup()
+        case _:
+            sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()
