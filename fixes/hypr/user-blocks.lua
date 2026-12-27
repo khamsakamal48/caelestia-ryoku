@@ -151,3 +151,24 @@ hl.on("window.open", function(win)
     end, { timeout = 100, type = "oneshot" })
 end)
 -- <<< ryoport-workspaces <<<
+
+
+-- >>> zen-pip >>>
+-- Zen's picture-in-picture player floats in the bottom-right corner, on every
+-- workspace, instead of tiling (caelestia-ryoku fix 28). Wayland apps cannot ask
+-- for "always on top" or a position, so the compositor has to do it.
+-- Delete this block to undo.
+hl.window_rule({
+    name  = "zen-pip",
+    match = { class = "^zen$", initial_title = "^Picture-in-Picture$" },
+    float = true,
+    pin   = true,
+    -- A quarter of the screen wide, 16:9. Zen reopens the player at its last
+    -- height, and it had saved the half-screen tile, so set the size here.
+    size  = { "monitor_w * 0.25", "monitor_w * 0.140625" },
+    -- 30 = Caelestia's frame (10) + outer gap (16) + border (4)
+    move  = { "monitor_w * 0.75 - 30", "monitor_h - monitor_w * 0.140625 - 30" },
+    keep_aspect_ratio = true,
+    no_initial_focus  = true, -- typing stays in the tab you switched to
+})
+-- <<< zen-pip <<<

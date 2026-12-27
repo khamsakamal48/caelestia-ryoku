@@ -37,6 +37,7 @@ cross-references below still hold.
 | [Ugly Calibri in Zen](#25-ugly-calibri-in-zen) | Calibri at small sizes is thin, jagged and badly spaced in Zen Browser | Keep (**automatic**: `install.sh` applies it) | `fonts/20-no-embedded-bitmaps.conf` |
 | [Screen wakes by itself](#26-screen-wakes-by-itself) | Idle and locked: the monitor lights up with the lock screen every few minutes | Keep until Ryoku ships it (steps aside by itself) | `idle-screen/`, `lock/lock-surface-watchdog.sh` |
 | [Ryoport files in OpenXplorer](#27-ryoport-files-in-openxplorer) | Ryoport's Files button on a server opens nothing, or opens Nautilus | Keep until Ryoport uses the default file manager | `openxplorer/nautilus` |
+| [Zen picture-in-picture tiles](#28-zen-picture-in-picture-tiles) | Zen's picture-in-picture video takes half the workspace like a normal window | Keep | `hypr/user-blocks.lua` (zen-pip) |
 
 ## 2. AC-awake clamshell
 
@@ -858,3 +859,30 @@ Host 203.0.113.10
 ```
 
 **Undo.** Delete `~/.local/bin/nautilus`.
+
+## 28. Zen picture-in-picture tiles
+
+**Problem.** Switching away from a tab with a playing video opens Zen's
+picture-in-picture player, which Hyprland tiled into half the workspace. Zen
+asks for "always on top", but a Wayland app cannot request that or a position,
+and Ryoku ships no rule for it.
+
+**Check.** With the player open, this prints `false` when the fix is needed:
+
+```sh
+hyprctl clients -j | jq '.[] | select(.initialTitle == "Picture-in-Picture") | .floating'
+```
+
+**Fix.** A window rule floats the player in the bottom-right corner, pins it to
+every workspace and leaves keyboard focus in the browser. It also sets the size
+(a quarter of the screen wide, 16:9): Zen reopens the player at its last height,
+so after being tiled once it would float at half the screen. A resize therefore
+lasts only until the player closes.
+
+The rule matches the English window title. With Zen in another language, change
+`initial_title` to what `hyprctl clients` prints.
+
+**Apply.** Copy the `zen-pip` block from `hypr/user-blocks.lua` into
+`~/.config/hypr/user.lua`, then `hyprctl reload`.
+
+**Undo.** Delete the block and reload.
