@@ -4,6 +4,8 @@
 # user inside the Ryoku session (sudo is used for the boot splash).
 #
 #   wordmark/install.sh              install / update
+#   wordmark/install.sh --no-splash  only the shell-reload cover (Macs: the boot
+#                                    image belongs to Aurora)
 #   wordmark/install.sh --uninstall  back to Ryoku's own wordmark
 set -euo pipefail
 
@@ -66,6 +68,8 @@ else
     set_cover "$(ryoku-hub reload-cover import "$COVER")"
     echo "shell-reload cover set (shows on the next shell reload)"
 fi
+
+[[ ${1:-} == --no-splash ]] && exit 0
 
 # --- boot splash -------------------------------------------------------------
 if [[ ! -d $THEMES/$BASE ]]; then

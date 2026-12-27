@@ -24,8 +24,19 @@ Re-run it after pulling this repo. It:
 4. Adds `store/` as the Ryostore source **Kamal** (once), removes the official `caelestia` item (they share contribution ids), installs `kcaelestia` and applies its default preset. A re-run keeps the parts you picked in Ryoku Settings: app launcher, lock screen, quick settings and the rest.
 5. Cleans up the 1.x install: the `Sidebar.qml` and `BarProducts.qml` forks, the old bar-style folders, and (after asking) the old C++ plugin in `/usr/lib/qt6/qml/Caelestia`. It lists the 1.x-only packages you can remove.
 6. Writes the keybind block and the rule that floats Zen's picture-in-picture player (fix 28) in `~/.config/hypr/user.lua`.
-7. Installs the wireless display helper (`cast/install.sh`), and asks before switching the Wi-Fi backend if it is still iwd.
+7. Installs the wireless display helper (`cast/install.sh`, before the item), and asks before switching the Wi-Fi backend if it is still iwd.
 8. Installs the KAMAL wordmark and the Fastfetch emblem (below).
+
+Options: `--no-apply` installs without switching the shell, `--ssh` turns on the SSH server, `--lid-awake` keeps the machine running with the lid shut on power.
+
+### On an Apple Silicon Mac
+
+Install Ryoku with [ryoku-mac](https://github.com/khamsakamal48/ryoku-mac) first, then run the same `./install.sh`; it detects the Mac. Differences:
+
+- **Left out**: wireless display (card, shortcut and helper) and the boot splash, because the boot image belongs to Aurora. The KAMAL reload cover is still set.
+- **Hibernate** in the session menu suspends instead.
+- **Added**: tray icons, dark kitty, the wallpaper rotation watchdog, and the GNOME app and Ryoport window rules (see [fixes/README.md](fixes/README.md)).
+- **First install** picks the Spotlight launcher and Ryoku's lock screen. Change either in Ryoku Settings; a re-run keeps your choice.
 
 | Keys | Action |
 |---|---|

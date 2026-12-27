@@ -12,6 +12,7 @@
 #
 # Usage:
 #   ./install.sh              install or update
+#   ./install.sh --no-guard   the same without the lid guard (Macs cannot hibernate)
 #   ./install.sh --uninstall  remove everything this script installed
 #
 # Safe to re-run. user.lua is backed up before each change.
@@ -123,14 +124,18 @@ remove_wrapper() {
 }
 
 case "${1:-}" in
-  "")
+  ""|--no-guard)
     command -v ryoku-power >/dev/null || die "ryoku-power not found: Ryoku 2.x is required"
     remove_wrapper
     ryoku-power lid set keepRunningOnAc true >/dev/null
     say "lid: $(ryoku-power lid get)"
     install_logind
-    install_guard
-    say "installed: keepRunningOnAc, $LOGIND_DROPIN, $GUARD_UNIT"
+    if [[ ${1:-} == --no-guard ]]; then
+      say "installed: keepRunningOnAc, $LOGIND_DROPIN"
+    else
+      install_guard
+      say "installed: keepRunningOnAc, $LOGIND_DROPIN, $GUARD_UNIT"
+    fi
     ;;
   --uninstall)
     remove_wrapper
@@ -139,6 +144,6 @@ case "${1:-}" in
     uninstall_guard
     say "removed; Ryoku's stock lid policy is back"
     ;;
-  -h|--help) sed -n '2,17p' "$0" ;;
+  -h|--help) sed -n '2,18p' "$0" ;;
   *) die "unknown option: $1" ;;
 esac

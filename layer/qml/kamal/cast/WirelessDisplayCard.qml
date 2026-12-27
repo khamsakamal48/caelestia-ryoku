@@ -17,7 +17,7 @@ StyledRect {
     readonly property bool active: WirelessDisplay.active
     readonly property bool busy: WirelessDisplay.searching || WirelessDisplay.stopping || WirelessDisplay.phase === "connecting"
     readonly property bool showList: !active && !WirelessDisplay.searching && WirelessDisplay.displays.length > 0
-    readonly property real nonAnimHeight: layout.implicitHeight + Tokens.padding.large * 2
+    readonly property real nonAnimHeight: WirelessDisplay.available ? layout.implicitHeight + Tokens.padding.large * 2 : 0
 
     readonly property string subtitle: {
         const w = WirelessDisplay;

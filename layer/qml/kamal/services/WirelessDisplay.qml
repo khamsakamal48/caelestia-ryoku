@@ -16,6 +16,8 @@ Singleton {
     id: root
 
     readonly property string helper: `${Quickshell.env("HOME")}/.local/bin/kamal-cast`
+    // Without the helper (install.sh leaves it out on a Mac) the card is hidden.
+    property bool available: false
 
     // idle | connecting | casting | failed
     property string phase: "idle"
@@ -35,7 +37,7 @@ Singleton {
     readonly property bool stopping: stopper.running
 
     function scan(): void {
-        if (searching || active || stopping)
+        if (!available || searching || active || stopping)
             return;
         searchError = "";
         if (phase === "failed")
@@ -114,7 +116,11 @@ Singleton {
     Process {
         running: true
         command: [root.helper, "status"]
-        onExited: stateFile.path = `${Quickshell.env("XDG_RUNTIME_DIR")}/kamal-cast/state.json`
+        // A helper that is not there never starts, so it never exits either.
+        onExited: {
+            root.available = true;
+            stateFile.path = `${Quickshell.env("XDG_RUNTIME_DIR")}/kamal-cast/state.json`;
+        }
     }
 
     FileView {

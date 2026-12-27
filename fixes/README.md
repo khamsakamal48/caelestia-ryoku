@@ -7,6 +7,17 @@ release may have fixed the problem, or changed the files a fix hooks into.
 The exceptions are fix 25's font rule and fix 28, which `install.sh` always
 applies.
 
+**On an Apple Silicon Mac** `install.sh` also applies fixes 8, 12 and 20 and the
+`tile-gnome-apps` and `ryoport-workspaces` window rules. `--ssh` adds fix 15, and
+`--lid-awake` adds fixes 2, 16 and 19. Do not apply these there:
+
+- 3: reads the lid from `/proc/acpi`, which a Mac does not have.
+- 22: ends in hibernate, which a Mac cannot do, and reads the lid the same way.
+- 23: is for an Intel Bluetooth adapter.
+
+The rest are for this laptop's own setup (VNC, rclone, RDP, a docked monitor,
+OpenXplorer, Wispr Flow) and are untested on a Mac.
+
 **Ryoku 2.0 (2026-12-18).** Every fix was re-checked against Ryoku 2.0.1
 (Hyprland 0.57). The status column says what to do on 2.x. Fixes 1 (conda
 guard), 7 (wallpaper socket crash), 10 (Ryo app windows), 13 (theme stuck on

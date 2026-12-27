@@ -161,14 +161,14 @@ PATCHES = [
      "            id: toggles\n\n            Layout.fillWidth: true\n            z: 2 // kamal: toggle tips overlap the recorder card\n"),
     # The wireless display (Miracast) card, between the recorder and the toggles.
     ("qml/modules/utilities/Content.qml", 'import "cards"\n',
-     'import "cards"\nimport "../../kamal/cast"\n'),
+     'import "cards"\nimport "../../kamal/cast"\nimport "../../kamal/services"\n'),
     ("qml/modules/utilities/Content.qml",
-     "(toggles.active ? 1 : 0)\n", "(toggles.active ? 1 : 0) + 1 // kamal: + the wireless display card\n"),
+     "(toggles.active ? 1 : 0)\n", "(toggles.active ? 1 : 0) + (WirelessDisplay.available ? 1 : 0) // kamal: + the wireless display card\n"),
     ("qml/modules/utilities/Content.qml",
      "((toggles.item as Toggles)?.implicitHeight ?? 0) +", "((toggles.item as Toggles)?.implicitHeight ?? 0) + wireless.nonAnimHeight +"),
     ("qml/modules/utilities/Content.qml",
      "        Loader {\n            id: toggles\n",
-     "        WirelessDisplayCard {\n            id: wireless\n\n            Layout.fillWidth: true\n        }\n\n        Loader {\n            id: toggles\n"),
+     "        WirelessDisplayCard {\n            id: wireless\n\n            Layout.fillWidth: true\n            visible: WirelessDisplay.available\n        }\n\n        Loader {\n            id: toggles\n"),
     ("qml/modules/utilities/cards/Record.qml",
      'text: Tr.tr("Screen recorder")\n                    font: Tokens.font.body.medium\n                    elide: Text.ElideRight\n',
      'text: Tr.tr("Screen recorder")\n                    font: Tokens.font.body.medium\n                    wrapMode: Text.WordWrap\n'),
@@ -332,7 +332,13 @@ PATCHES = [
     # ── session: real hibernate; recordings folder from Ryoku's recorder ──
     ('qml/port/services/SessionManager.qml',
      '    function hibernate(): void {\n        suspend();\n    }',
-     '    // kamal: this machine has a resume swapfile (the lid guard uses it), so hibernate for real.\n    function hibernate(): void {\n        Quickshell.execDetached(["systemctl", "hibernate"]);\n    }'),
+     '    // kamal: hibernate for real where logind can (it needs a resume swap), else suspend.\n    // An Apple Silicon Mac cannot, whatever its swap looks like.\n'
+     '    function hibernate(): void {\n        canHibernate.running = true;\n    }\n\n'
+     '    Process {\n        id: canHibernate\n\n'
+     '        command: ["sh", "-c", "! grep -qa apple, /proc/device-tree/compatible 2>/dev/null && busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate | grep -qE \'yes|challenge|inhibited\'"]\n'
+     '        onExited: code => {\n            if (code === 0)\n                Quickshell.execDetached(["systemctl", "hibernate"]);\n            else\n                root.suspend();\n        }\n    }'),
+    ('qml/port/services/SessionManager.qml',
+     'import Quickshell\n', 'import Quickshell\nimport Quickshell.Io\n'),
     ('qml/utils/Paths.qml',
      'import "../config"\n',
      'import "../config"\nimport Ryoku.Ui.Singletons as RUi\n'),
