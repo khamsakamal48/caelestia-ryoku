@@ -175,15 +175,20 @@ for p in qt6-m3shapes-git libcava aubio ttf-rubik-vf; do
 done
 ((${#unused[@]})) && echo "no longer needed (only the 1.x plugin used them): sudo pacman -Rns ${unused[*]}"
 
-# --- 6. keybinds ---------------------------------------------------------------
+# --- 6. keybinds and the Zen player rule ---------------------------------------
 # Super+Escape needs no bind: Ryoku's own control-menu route reaches this
 # item's Controls drawer through its sidebar contribution.
-step "Setting keybinds"
+step "Setting keybinds and floating Zen's picture-in-picture player (fix 28)"
 userlua=$CONFIG/hypr/user.lua
 [[ -f $userlua ]] || cp /usr/share/ryoku/config/hypr/user.lua "$userlua"
-sed -i '/^-- >>> caelestia-ryoku >>>$/,/^-- <<< caelestia-ryoku <<<$/d' "$userlua"
-{ echo; cat "$HERE/hypr/caelestia.lua"; } >> "$userlua"
+for b in zen-pip caelestia-ryoku; do
+    sed -i "/^-- >>> $b >>>\$/,/^-- <<< $b <<<\$/d" "$userlua"
+done
 sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}' "$userlua"   # no trailing blank lines
+{
+    echo; sed -n '/^-- >>> zen-pip >>>$/,/^-- <<< zen-pip <<<$/p' "$HERE/fixes/hypr/user-blocks.lua"
+    echo; cat "$HERE/hypr/caelestia.lua"
+} >> "$userlua"
 hyprctl reload >/dev/null || warn "hyprctl reload failed; log out and back in to load the keybinds"
 [[ -z $(hyprctl configerrors 2>/dev/null | grep -v '^$') ]] || warn "Hyprland reports config errors: hyprctl configerrors"
 

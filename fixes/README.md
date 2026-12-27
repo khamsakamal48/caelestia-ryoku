@@ -4,7 +4,8 @@ Fixes for problems hit on this laptop under Ryoku (Arch, Hyprland). They are
 **not** installed by `install.sh`: after a fresh Ryoku install, check each
 symptom first and apply only the fixes that are still needed. A new Ryoku
 release may have fixed the problem, or changed the files a fix hooks into.
-The one exception is fix 25's font rule, which `install.sh` always applies.
+The exceptions are fix 25's font rule and fix 28, which `install.sh` always
+applies.
 
 **Ryoku 2.0 (2026-12-18).** Every fix was re-checked against Ryoku 2.0.1
 (Hyprland 0.57). The status column says what to do on 2.x. Fixes 1 (conda
@@ -37,7 +38,7 @@ cross-references below still hold.
 | [Ugly Calibri in Zen](#25-ugly-calibri-in-zen) | Calibri at small sizes is thin, jagged and badly spaced in Zen Browser | Keep (**automatic**: `install.sh` applies it) | `fonts/20-no-embedded-bitmaps.conf` |
 | [Screen wakes by itself](#26-screen-wakes-by-itself) | Idle and locked: the monitor lights up with the lock screen every few minutes | Keep until Ryoku ships it (steps aside by itself) | `idle-screen/`, `lock/lock-surface-watchdog.sh` |
 | [Ryoport files in OpenXplorer](#27-ryoport-files-in-openxplorer) | Ryoport's Files button on a server opens nothing, or opens Nautilus | Keep until Ryoport uses the default file manager | `openxplorer/nautilus` |
-| [Zen picture-in-picture tiles](#28-zen-picture-in-picture-tiles) | Zen's picture-in-picture video takes half the workspace like a normal window | Keep | `hypr/user-blocks.lua` (zen-pip) |
+| [Zen picture-in-picture tiles](#28-zen-picture-in-picture-tiles) | Zen's picture-in-picture video takes half the workspace like a normal window | Keep (**automatic**: `install.sh` applies it) | `hypr/user-blocks.lua` (zen-pip) |
 
 ## 2. AC-awake clamshell
 
@@ -882,7 +883,7 @@ lasts only until the player closes.
 The rule matches the English window title. With Zen in another language, change
 `initial_title` to what `hyprctl clients` prints.
 
-**Apply.** Copy the `zen-pip` block from `hypr/user-blocks.lua` into
-`~/.config/hypr/user.lua`, then `hyprctl reload`.
+**Apply.** `install.sh` does it. By hand: copy the `zen-pip` block from
+`hypr/user-blocks.lua` into `~/.config/hypr/user.lua`, then `hyprctl reload`.
 
-**Undo.** Delete the block and reload.
+**Undo.** Delete the block and reload. The next `install.sh` run adds it back.

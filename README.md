@@ -23,7 +23,7 @@ Re-run it after pulling this repo. It:
 3. On first run, copies 1.x settings from `~/.config/caelestia` to `~/.config/ryoku/caelestia` (shell.json with its asset paths, `breaks.json`, `ai-usage.json`, the tray glyphs) and the break and display state from `~/.local/state/caelestia`. The old folders are left as a backup.
 4. Adds `store/` as the Ryostore source **Kamal** (once), removes the official `caelestia` item (they share contribution ids), installs `kcaelestia` and applies its default preset. A re-run keeps the parts you picked in Ryoku Settings: app launcher, lock screen, quick settings and the rest.
 5. Cleans up the 1.x install: the `Sidebar.qml` and `BarProducts.qml` forks, the old bar-style folders, and (after asking) the old C++ plugin in `/usr/lib/qt6/qml/Caelestia`. It lists the 1.x-only packages you can remove.
-6. Writes the keybind block in `~/.config/hypr/user.lua`.
+6. Writes the keybind block and the rule that floats Zen's picture-in-picture player (fix 28) in `~/.config/hypr/user.lua`.
 7. Installs the wireless display helper (`cast/install.sh`), and asks before switching the Wi-Fi backend if it is still iwd.
 8. Installs the KAMAL wordmark and the Fastfetch emblem (below).
 
@@ -83,7 +83,7 @@ ryostore remove subshells kcaelestia
 ryostore sources remove kamal
 ```
 
-Then pick another shell in Ryoku Settings, delete the `caelestia-ryoku` block from `~/.config/hypr/user.lua`, and optionally run `wordmark/install.sh --uninstall` and `fastfetch/install.sh --uninstall`. To go back to the official item: `ryostore install subshells caelestia`.
+Then pick another shell in Ryoku Settings, delete the `caelestia-ryoku` and `zen-pip` blocks from `~/.config/hypr/user.lua`, and optionally run `wordmark/install.sh --uninstall` and `fastfetch/install.sh --uninstall`. To go back to the official item: `ryostore install subshells caelestia`.
 
 ## Troubleshooting
 
@@ -103,7 +103,7 @@ hypr/caelestia.lua    keybind block added to user.lua
 config/caelestia/     starter settings for a first install
 cast/                 wireless display helper (Miracast, on FluxCast)
 wordmark/  fastfetch/ KAMAL reload cover, boot splash (+ pacman hook), Fastfetch emblem
-fixes/                this laptop's Ryoku fixes; manual except the font rule, see fixes/README.md
+fixes/                this laptop's Ryoku fixes; manual except the font rule and the Zen player rule, see fixes/README.md
 ```
 
 ## Credits and license
