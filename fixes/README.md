@@ -913,8 +913,12 @@ fixed 60% of the screen height, on top of Caelestia's password box. There is no
 setting for it.
 
 **Fix.** `lock-fingerprint.sh` edits
-`~/.local/share/quickshell-lockscreen/lock_shell.qml`: the icon moves to 89.5%, and
-its status text goes above it to stay on screen. Ryoku replaces the file on
+`~/.local/share/quickshell-lockscreen/lock_shell.qml`: the icon
+moves to the bottom right corner, near a MacBook's Touch ID key, at 6.5% of the
+screen height. It takes the lock theme's text colour (`mainText`) instead of the
+wallpaper's; a theme without one keeps the wallpaper colour. Its status text
+goes left of the icon, and is hidden (except "unavailable") when the theme has
+its own sensor line, as Orbital does. Ryoku replaces the file on
 updates, so a user path unit re-runs the script when `ryoku-qylock-activate`
 finishes. It waits for an open lock screen to close first, and leaves the file
 alone if Ryoku changes those lines.

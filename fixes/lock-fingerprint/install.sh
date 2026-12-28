@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fix 29: the lock screen's fingerprint prompt sits near the bottom edge.
+# Fix 29: the lock screen's fingerprint prompt sits in the bottom right corner.
 #   ./install.sh              install and apply now
 #   ./install.sh --uninstall  remove it and restore Ryoku's position
 set -euo pipefail

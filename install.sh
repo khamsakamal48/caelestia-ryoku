@@ -249,7 +249,7 @@ if ((MAC)); then
     step "Dark kitty (fix 20)"
     "$HERE/fixes/kitty/install.sh" || warn "dark kitty failed; re-run fixes/kitty/install.sh"
 
-    step "Fingerprint prompt at the bottom of the lock screen (fix 29)"
+    step "Fingerprint prompt in the corner of the lock screen (fix 29)"
     "$HERE/fixes/lock-fingerprint/install.sh" || warn "fingerprint prompt failed; re-run fixes/lock-fingerprint/install.sh"
 
     step "Wallpaper rotation watchdog (fix 12)"
