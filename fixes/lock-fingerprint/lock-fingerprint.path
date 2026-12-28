@@ -1,0 +1,10 @@
+[Unit]
+Description=Move the fingerprint prompt again when Ryoku replaces its lock screen
+
+[Path]
+# ryoku-qylock-activate writes this last, once the new files are in place.
+PathChanged=%h/.local/share/ryoku/qylock-live-generation
+Unit=lock-fingerprint.service
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,6 @@
+[Unit]
+Description=Draw the lock screen's fingerprint prompt near the bottom
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/lib/ryoku-fixes/bin/lock-fingerprint

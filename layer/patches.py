@@ -256,6 +256,21 @@ PATCHES = [
      "    }\n\n"
      "    TextMetrics {\n        id: summaryHeightMetrics\n"),
 
+    # ── notifications: the empty-list picture is laid out at its pixel width, so
+    # a scaled display shows it wider than the panel, with both sides cut off ──
+    ("qml/modules/sidebar/NotifDock.qml",
+     "                    source: Paths.absolutePath(Config.paths.noNotifsPic)\n",
+     "                    Layout.alignment: Qt.AlignHCenter\n"
+     "                    Layout.preferredWidth: clipRect.width * 0.8\n"
+     "                    Layout.preferredHeight: implicitWidth > 0 ? clipRect.width * 0.8 * implicitHeight / implicitWidth : 0\n"
+     "                    source: Paths.absolutePath(Config.paths.noNotifsPic)\n"),
+    ("qml/modules/lock/NotifDock.qml",
+     "                    source: Paths.absolutePath(Config.paths.lockNoNotifsPic)\n",
+     "                    Layout.alignment: Qt.AlignHCenter\n"
+     "                    Layout.preferredWidth: clipRect.width * 0.8\n"
+     "                    Layout.preferredHeight: implicitWidth > 0 ? clipRect.width * 0.8 * implicitHeight / implicitWidth : 0\n"
+     "                    source: Paths.absolutePath(Config.paths.lockNoNotifsPic)\n"),
+
     # ── VPN: openvpn3's browser login returns before the tunnel is up ──
     # Keep polling the status (2 s, up to 90 s) after a successful connect command.
     ("qml/services/VPN.qml",

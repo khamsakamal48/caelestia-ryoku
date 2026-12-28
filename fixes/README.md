@@ -7,7 +7,7 @@ release may have fixed the problem, or changed the files a fix hooks into.
 The exceptions are fix 25's font rule and fix 28, which `install.sh` always
 applies.
 
-**On an Apple Silicon Mac** `install.sh` also applies fixes 8, 12 and 20 and the
+**On an Apple Silicon Mac** `install.sh` also applies fixes 8, 12, 20, 29 and the
 `tile-gnome-apps` and `ryoport-workspaces` window rules. `--ssh` adds fix 15, and
 `--lid-awake` adds fixes 2, 16 and 19. Do not apply these there:
 
@@ -50,6 +50,7 @@ cross-references below still hold.
 | [Screen wakes by itself](#26-screen-wakes-by-itself) | Idle and locked: the monitor lights up with the lock screen every few minutes | Keep until Ryoku ships it (steps aside by itself) | `idle-screen/`, `lock/lock-surface-watchdog.sh` |
 | [Ryoport files in OpenXplorer](#27-ryoport-files-in-openxplorer) | Ryoport's Files button on a server opens nothing, or opens Nautilus | Keep until Ryoport uses the default file manager | `openxplorer/nautilus` |
 | [Zen picture-in-picture tiles](#28-zen-picture-in-picture-tiles) | Zen's picture-in-picture video takes half the workspace like a normal window | Keep (**automatic**: `install.sh` applies it) | `hypr/user-blocks.lua` (zen-pip) |
+| [Fingerprint prompt over the password box](#29-fingerprint-prompt-over-the-password-box) | The lock screen's fingerprint prompt covers the password box | Keep (**automatic** on a Mac) | `lock-fingerprint/` |
 
 ## 2. AC-awake clamshell
 
@@ -596,6 +597,12 @@ signals running kitties to reload. A user path unit re-runs it whenever
 `current-theme.conf` changes, so the palette still follows the wallpaper. It
 refuses to overwrite a `user.conf` it did not write.
 
+The same matugen pass gives fish light-mode colours, which are unreadable on the
+dark background (typed text `#191c20` on `#0a0c0f`). So the installer also puts
+`user.fish` in `~/.config/fish/`, which Ryoku's config loads last: inside kitty,
+fish and fzf use the terminal's own palette. It will not overwrite a `user.fish`
+it did not write. Reopen terminals that were already open.
+
 **Undo.** `bash fixes/kitty/install.sh --uninstall`.
 
 ## 21. Files in OpenXplorer
@@ -898,3 +905,20 @@ The rule matches the English window title. With Zen in another language, change
 `hypr/user-blocks.lua` into `~/.config/hypr/user.lua`, then `hyprctl reload`.
 
 **Undo.** Delete the block and reload. The next `install.sh` run adds it back.
+
+## 29. Fingerprint prompt over the password box
+
+**Problem.** Ryoku draws its fingerprint prompt above every lock screen at a
+fixed 60% of the screen height, on top of Caelestia's password box. There is no
+setting for it.
+
+**Fix.** `lock-fingerprint.sh` edits
+`~/.local/share/quickshell-lockscreen/lock_shell.qml`: the icon moves to 89.5%, and
+its status text goes above it to stay on screen. Ryoku replaces the file on
+updates, so a user path unit re-runs the script when `ryoku-qylock-activate`
+finishes. It waits for an open lock screen to close first, and leaves the file
+alone if Ryoku changes those lines.
+
+**Apply.** `bash fixes/lock-fingerprint/install.sh`.
+
+**Undo.** `bash fixes/lock-fingerprint/install.sh --uninstall`.
