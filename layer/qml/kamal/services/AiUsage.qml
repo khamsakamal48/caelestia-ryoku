@@ -376,6 +376,8 @@ Singleton {
 
             // Dashboard badge beside the photo: the user's full name instead of the window manager.
             property bool showFullName: false
+            // The name to show; empty takes the account's own (services/Account.qml).
+            property string fullName: ""
             property bool showTab: true
             property bool showTile: true
             property bool showSession: true
