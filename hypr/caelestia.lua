@@ -22,4 +22,11 @@ hl.window_rule({
     float  = true,
     center = true,
 })
+-- Caelestia's file pickers float too, or they tile behind the floating Nexus.
+hl.window_rule({
+    name   = "caelestia-file-dialog-float",
+    match  = { class = "org\\.quickshell", title = "Select an? .*" },
+    float  = true,
+    center = true,
+})
 -- <<< caelestia-ryoku <<<

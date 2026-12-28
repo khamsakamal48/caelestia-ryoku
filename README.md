@@ -64,6 +64,9 @@ Added by `layer/`:
 
 Not carried over from 1.x, because the port now does it or Ryoku 2.0 changed it: the Notifs mirror and `NotifPopups.qml` (Caelestia runs its own notification server, so Do Not Disturb and history are Caelestia's), the launcher and Nexus trims (the port wires wallpaper and schemes to Ryoku), the lyrics fallback, the OSD-on-keys, Caps/Num Lock and adapter patches.
 
+- **OpenVPN import**: Nexus > Network > Add provider > *Import .ovpn file* adds the file to `openvpn3` and as a VPN provider; the VPN switch then connects it, opening the browser if the server asks for a web login (up to 5 minutes to finish it). Needs `openvpn3`. Profiles that ask for a username and password outside the browser are not supported. Deleting the provider keeps the profile: `openvpn3 config-remove --config <name>`. Test: `python3 -I layer/tools/test_ovpn_import.py`.
+- **Smooth Performance tab**: the network graph slides for the real sample period (1.5 s), and the memory reading keeps a fixed width so new values no longer resize the dashboard.
+
 ## Wireless display (Miracast)
 
 Open Screen Share / Screen Mirroring on the TV, press `SUPER + SHIFT + K` (or Search on the card in the utilities panel), choose **Mirror** or **Extend**, and click the TV. Accept on the TV if it asks. Mirror sends the focused screen with sound; Extend adds a virtual 1080p screen to the right (`HEADLESS-TV`), which exists only while casting.
