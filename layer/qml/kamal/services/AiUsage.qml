@@ -8,8 +8,8 @@ import "../../utils"
 
 // AI usage for the dashboard's "AI usage" tab, from one of two sources
 // (settings.source):
-//   "local"  the cache Ryoku's ryoku-ai-usage collector (systemd timer, every
-//            5 min) writes to ~/.cache/claude-usage.json for this machine's
+//   "local"  the cache Ryoku's ryoku-ai-usage collector (started from here every
+//            localInterval minutes) writes to ~/.cache/claude-usage.json for this machine's
 //            Claude Code login;
 //   "dario"  a dario proxy (github.com/askalf/dario): GET /accounts for every
 //            seat in its pool, /analytics for the last hour, /analytics/ledger
@@ -309,6 +309,15 @@ Singleton {
         onTriggered: root.now = Date.now()
     }
 
+    // Ryoku 2.x ships the collector service without a systemd timer: the shell must start it.
+    Timer {
+        interval: Math.max(1, root.settings.localInterval) * 60000
+        running: !root.useDario && (root.settings.showTab || root.settings.showTile)
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.refresh()
+    }
+
     // Reading dario costs it nothing upstream: these routes serve what it already holds.
     Timer {
         interval: Math.max(15, root.settings.darioInterval) * 1000
@@ -387,6 +396,8 @@ Singleton {
             property int warnThreshold: 80
             // "local" (this machine's Claude Code) or "dario" (a dario proxy's account pool).
             property string source: "local"
+            // Minutes between runs of the local collector.
+            property int localInterval: 5
             property string darioUrl: "http://localhost:3456"
             // The proxy's DARIO_API_KEY; sent as a bearer token. Empty for an unkeyed proxy.
             property string darioToken: ""
