@@ -1,0 +1,11 @@
+[Unit]
+Description=Give the Omarchy apps the wallpaper palette
+
+# Moved into place whole: the apps lose track of a file rewritten in place, which
+# is how Ryoku renders it. The touch is what Gliff watches for.
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/state/omarchy/current
+ExecStart=cp %C/ryoku/nomarchy-colors.toml theme/.colors.toml.new
+ExecStart=mv theme/.colors.toml.new theme/colors.toml
+ExecStart=touch theme

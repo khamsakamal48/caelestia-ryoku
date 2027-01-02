@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch Ryoku's wallpaper palette for the Omarchy apps
+
+[Path]
+PathChanged=%C/ryoku/nomarchy-colors.toml
+
+[Install]
+WantedBy=default.target

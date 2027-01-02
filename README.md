@@ -90,6 +90,25 @@ Regenerate the images with `python3 -I wordmark/gen.py`; undo with `wordmark/ins
 
 **Fastfetch emblem.** `fastfetch/install.sh` sets the Fastfetch emblem to a **KAMAL circuit chip** (`fastfetch/chip.py`): a CPU die with KAMAL set in JetBrains Mono ExtraBold, pins on all four sides and traces fanning out to vias, all coloured from the theme's primary. It is animated continuously, in a seamless 4 s loop that kitty repeats forever: pulses of light keep running in along the traces (each pin flashes as one arrives), Matrix-style code rain (half-width katakana and digits) falls inside the die, kept faint behind the name, and once a loop the name decodes, each letter spinning through random glyphs K to L and locking in with a flash while the die outline flares. The board is pixel art scaled by a whole number, with the name and rain drawn over it at screen resolution, on a canvas exactly the size of the 32x16-cell emblem box (cell size measured from kitty's font, as kitty rounds it), so kitty draws it 1:1 with no blur. The frames share one 255-colour palette, which keeps the animation around 525 KB. It saves the still as `~/Pictures/ryoemblems/kamal.png` (shown as **KAMAL** in Ryoku Hub > Fastfetch > Emblem) and the animation next to the scripts. Fastfetch's own image logo shows one frame and Ryoku resets the logo type, so `renderer.sh` is hooked in with Ryoku's `// ryoku:renderer caelestia-ryoku/emblem` line in the Fastfetch config and runs Fastfetch with `--logo-type kitty-icat`, which lets kitty play the frames; with any other emblem picked in the Hub it draws as Ryoku would. While the hook is set the Hub locks the readout rows (emblem and colours stay editable); `ANIMATE=0` keeps it still. A user path unit, `kamal-emblem.path`, re-runs `refresh.sh` whenever Ryoku rewrites kitty's theme, so the colour follows the wallpaper. The old portrait of your account picture (`~/.face`, `fastfetch/portrait.py`) is still there: `STYLE=tint` (black and white tinted with the primary), `STYLE=pixel` (dithered grey pixels) or `STYLE=photo`, with `BACKGROUND=keep|dissolve|cut` and `BLOCKS=144` (0 for smooth); its background dimming uses the MODNet portrait-matting model (Apache-2.0, 25 MB, pinned and checksummed) run by onnxruntime from a private venv in `~/.cache/caelestia-ryoku`, which the chip style removes. The installer also keeps the readout clear of the emblem when a window is split: kitty re-wraps long lines onto the next row (under the emblem) when Hyprland shrinks a window after Fastfetch has printed, so CPU and GPU show just their names and PKGS a short count, keeping every line within a half-screen window (the longest ends at column ~84); Fastfetch's `disableLinewrap` cuts lines at the edge in anything narrower. Undo with `fastfetch/install.sh --uninstall`.
 
+## Omarchy apps
+
+`apps/install.sh` (not run by `install.sh`) installs Omarchy's own apps from its signed package repo, for x86_64 and Apple Silicon:
+
+| App | For |
+|-----|-----|
+| Calculator (`omacalc`) | Calculator with a keypad |
+| Monologue | Webcam recorder with trimming. Video only, no photos |
+| Write (`omawrite`) | Notes in Markdown files |
+| Gliff | Remote desktop for other Hyprland machines, over SSH |
+| Signed | Sign and fill in PDFs |
+| Omaview | Picture viewer and media player |
+| Disktree | What is filling the disk |
+| GNOME Calendar | Omarchy has no calendar app. Add a Google or Microsoft 365 account in Online Accounts |
+
+The repo goes last in `/etc/pacman.conf`, so Aurora's and Ryoku's builds of Hyprland, Quickshell and the kernel still win. The user unit `omarchy-colors.path` passes the wallpaper palette to the apps, and open ones recolour at once. Undo with `apps/install.sh --uninstall`.
+
+**Gliff** needs itself and an SSH server on the machine you connect to: run `apps/install.sh` and `fixes/ssh/setup-sshd.sh` there, then `gliff user@host` here. `gliff-probe all` checks a machine. A Mac has no supported hardware encoder, so it encodes on the CPU.
+
 ## Uninstall
 
 ```sh
@@ -117,6 +136,7 @@ hypr/caelestia.lua    keybind block added to user.lua
 config/caelestia/     starter settings for a first install
 cast/                 wireless display helper (Miracast, on FluxCast)
 wordmark/  fastfetch/ KAMAL reload cover, boot splash (+ pacman hook), Fastfetch emblem
+apps/                 Omarchy's apps in the wallpaper's colours (optional)
 fixes/                this laptop's Ryoku fixes; manual except the font rule and the Zen player rule, see fixes/README.md
 ```
 
