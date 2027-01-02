@@ -603,6 +603,15 @@ dark background (typed text `#191c20` on `#0a0c0f`). So the installer also puts
 fish and fzf use the terminal's own palette. It will not overwrite a `user.fish`
 it did not write. Reopen terminals that were already open.
 
+Fastfetch's readout gets the same light-mode colours; `fastfetch/renderer.sh`
+swaps them for the terminal's palette.
+
+**Still unreadable?** Kitty applies `light-theme.auto.conf`,
+`dark-theme.auto.conf` or `no-preference-theme.auto.conf` (written by
+`kitten themes`) over every other setting, `user.conf` included. One with a black
+`color8` makes fish's suggestions invisible. Rename any in `~/.config/kitty/` to
+`.bak`, then run `pkill -USR1 -x kitty`.
+
 **Undo.** `bash fixes/kitty/install.sh --uninstall`.
 
 ## 21. Files in OpenXplorer
