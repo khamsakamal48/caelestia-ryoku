@@ -7,7 +7,7 @@ release may have fixed the problem, or changed the files a fix hooks into.
 The exceptions are fix 25's font rule and fix 28, which `install.sh` always
 applies.
 
-**On an Apple Silicon Mac** `install.sh` also applies fixes 8, 12, 20, 29 and the
+**On an Apple Silicon Mac** `install.sh` also applies fixes 8, 12, 20, 29, 30 and the
 `tile-gnome-apps` and `ryoport-workspaces` window rules. `--ssh` adds fix 15, and
 `--lid-awake` adds fixes 2, 16 and 19. Do not apply these there:
 
@@ -51,6 +51,7 @@ cross-references below still hold.
 | [Ryoport files in OpenXplorer](#27-ryoport-files-in-openxplorer) | Ryoport's Files button on a server opens nothing, or opens Nautilus | Keep until Ryoport uses the default file manager | `openxplorer/nautilus` |
 | [Zen picture-in-picture tiles](#28-zen-picture-in-picture-tiles) | Zen's picture-in-picture video takes half the workspace like a normal window | Keep (**automatic**: `install.sh` applies it) | `hypr/user-blocks.lua` (zen-pip) |
 | [Fingerprint prompt over the password box](#29-fingerprint-prompt-over-the-password-box) | The lock screen's fingerprint prompt covers the password box | Keep (**automatic** on a Mac) | `lock-fingerprint/` |
+| [Voice typing card over the bar](#30-voice-typing-card-over-the-bar) | The voice typing card opens on top of Caelestia's bar | Keep (**automatic** on a Mac) | `dictation-card/` |
 
 ## 2. AC-awake clamshell
 
@@ -935,3 +936,21 @@ alone if Ryoku changes those lines.
 **Apply.** `bash fixes/lock-fingerprint/install.sh`.
 
 **Undo.** `bash fixes/lock-fingerprint/install.sh --uninstall`.
+
+## 30. Voice typing card over the bar
+
+**Problem.** Ryoku opens its voice typing card (Super+`) under the text field.
+When it cannot find the field, it uses a fixed spot 24px from the top left
+corner, on top of Caelestia's bar. There is no setting for it.
+
+**Fix.** `dictation-card.sh` edits
+`~/.config/quickshell/shell/modules/dictation/DictationSurface.qml`: the fixed
+spot moves to the top right corner. A card that found its field still opens
+there. Ryoku replaces the file on updates, so a user path unit re-runs the
+script when `ryoku materialize` finishes. It leaves the file alone if Ryoku
+changes that line. If the card is back on the bar after an update, run
+`ryoku reload`.
+
+**Apply.** `bash fixes/dictation-card/install.sh`, then `ryoku reload`.
+
+**Undo.** `bash fixes/dictation-card/install.sh --uninstall`, then `ryoku reload`.

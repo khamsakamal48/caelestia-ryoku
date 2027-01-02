@@ -252,6 +252,9 @@ if ((MAC)); then
     step "Fingerprint prompt in the corner of the lock screen (fix 29)"
     "$HERE/fixes/lock-fingerprint/install.sh" || warn "fingerprint prompt failed; re-run fixes/lock-fingerprint/install.sh"
 
+    step "Voice typing card off the bar (fix 30)"
+    "$HERE/fixes/dictation-card/install.sh" || warn "voice typing card failed; re-run fixes/dictation-card/install.sh"
+
     step "Wallpaper rotation watchdog (fix 12)"
     if install -Dm755 "$HERE/fixes/wallpaper/rotation-watchdog.sh" "$HOME/.local/bin/ryogami-rotation-watchdog" \
         && install -Dm644 -t "$CONFIG/systemd/user" "$HERE"/fixes/wallpaper/rotation-watchdog.{service,timer} \

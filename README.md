@@ -35,7 +35,7 @@ Install Ryoku with [ryoku-mac](https://github.com/khamsakamal48/ryoku-mac) first
 
 - **Left out**: wireless display (card, shortcut and helper) and the boot splash, because the boot image belongs to Aurora. The KAMAL reload cover is still set.
 - **Hibernate** in the session menu suspends instead.
-- **Added**: tray icons, dark kitty, the fingerprint prompt in the corner of the lock screen, the wallpaper rotation watchdog, and the GNOME app and Ryoport window rules (see [fixes/README.md](fixes/README.md)).
+- **Added**: tray icons, dark kitty, the fingerprint prompt in the corner of the lock screen, the voice typing card in the top right corner, the wallpaper rotation watchdog, and the GNOME app and Ryoport window rules (see [fixes/README.md](fixes/README.md)).
 - **First install** picks the Spotlight launcher and Ryoku's lock screen. Change either in Ryoku Settings; a re-run keeps your choice.
 
 | Keys | Action |

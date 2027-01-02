@@ -1,0 +1,6 @@
+[Unit]
+Description=Open the voice typing card in the top right corner
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/lib/ryoku-fixes/bin/dictation-card
