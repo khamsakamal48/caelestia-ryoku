@@ -51,6 +51,13 @@ for c in pacman ryoku ryoku-shell ryoku-hub ryostore python3 git jq; do
 done
 ver=$(pacman -Q ryoku 2>/dev/null | awk '{print $2}' | sed 's/^[0-9]*://')
 [[ ${ver%%.*} -ge 2 ]] 2>/dev/null || die "Ryoku 2.0 or newer is required (found '${ver:-none}')"
+# The oldest Ryoku this Caelestia was tried on; raise it along with RYOSTORE_REV.
+TESTED_RYOKU=2.1.3
+old_ryoku=
+if (($(vercmp "$ver" "$TESTED_RYOKU") < 0)); then
+    old_ryoku="Ryoku ${ver%%.r*} is older than $TESTED_RYOKU, the oldest this Caelestia was tried on: run Update Ryoku in Ryoku Settings > Updates, then this script again"
+    warn "$old_ryoku"
+fi
 [[ -S ${XDG_RUNTIME_DIR:-/tmp}/ryoku-shell.sock ]] \
     || die "Ryoku shell is not running: run this from inside your Ryoku desktop session"
 [[ -f $HERE/build-subshell.py && -d $HERE/layer ]] || die "run install.sh from a full checkout of the repo"
@@ -282,6 +289,7 @@ if ((LID_AWAKE)); then
 fi
 
 step "Done: $ITEM $version"
+[[ -z $old_ryoku ]] || warn "$old_ryoku"
 cat <<'EOF'
   SUPER + G              notification sidebar
   SUPER + I              Nexus (Caelestia settings)

@@ -6,6 +6,18 @@ Ryoku 2.0's Ryostore ships an official, plain-QML port of Caelestia as a **subsh
 
 Updating Caelestia therefore means updating the official item: bump `RYOSTORE_REV` in `build-subshell.py` and re-run `./install.sh`. New Caelestia releases reach Ryostore's default branch, `unstable-dev`, first; its `main` holds the stable versions and can be several behind. The pin is now on `unstable-dev` (item 2.8.0), because stable is still 2.5.0. Each patch asserts its anchor, so a change upstream fails the build instead of patching the wrong place.
 
+## One Caelestia for both machines
+
+The Intel laptop and the Apple Silicon Mac install the same item, from the same pin and the same `layer/`. It is QML with no compiled code, so nothing is built per processor.
+
+- **Caelestia updates and additions** go in `RYOSTORE_REV` and `layer/`, and reach both machines.
+- **Something one machine cannot do** is decided when it runs (hibernate, in `layer/patches.py`), not with a second version of a file.
+- **A fix for one machine** goes in `fixes/`, or behind `MAC` in `install.sh`.
+
+To update a machine, run *Update Ryoku*, then `git pull && ./install.sh`. The installer warns when Ryoku is older than `TESTED_RYOKU`, the oldest this Caelestia was tried on.
+
+`.github/workflows/check.yml` builds the item on Intel and ARM on every push and fails if the two differ. Every Monday it opens an issue when Ryostore has a newer Caelestia than the pin. GitHub pauses that after 60 days without a commit; turn it back on in the Actions tab. A build cannot show the desktop, so look at it after an update.
+
 ## Install
 
 On Ryoku OS 2.x, logged into the desktop:
@@ -19,7 +31,7 @@ cd caelestia-ryoku
 Re-run it after pulling this repo. It:
 
 1. Installs the few packages the extras use (`libqalculate`, Material Symbols, Cascadia Code Nerd, `python-pillow`, `python-numpy`). `openvpn3` (AUR) is optional, for the VPN toggle.
-2. Builds the item into `store/` (generated, not committed). Ryostore's own validation, behaviour lint, the item's tests and a QML compile check all run.
+2. Builds the item into `store/` (generated, not committed). Ryostore's own validation, behaviour lint, the item's tests, a QML compile check and `layer/tools/check_layer.py` (options the port removed) all run.
 3. On first run, copies 1.x settings from `~/.config/caelestia` to `~/.config/ryoku/caelestia` (shell.json with its asset paths, `breaks.json`, `ai-usage.json`, the tray glyphs) and the break and display state from `~/.local/state/caelestia`. The old folders are left as a backup.
 4. Adds `store/` as the Ryostore source **Kamal** (once), removes the official `caelestia` item (they share contribution ids), installs `kcaelestia` and applies its default preset. A re-run keeps the parts you picked in Ryoku Settings: app launcher, lock screen, quick settings and the rest.
 5. Cleans up the 1.x install: the `Sidebar.qml` and `BarProducts.qml` forks, the old bar-style folders, and (after asking) the old C++ plugin in `/usr/lib/qt6/qml/Caelestia`. It lists the 1.x-only packages you can remove.
@@ -133,6 +145,7 @@ layer/qml/            files added to the item (qml/kamal/..., the Controls contr
 layer/patches.py      anchored edits to official files
 layer/behaviour-allowlist.json   reasons for the layer's timers and hyprctl calls (Ryostore lint)
 hypr/caelestia.lua    keybind block added to user.lua
+layer/tools/          build check, .ovpn import test, break chime
 config/caelestia/     starter settings for a first install
 cast/                 wireless display helper (Miracast, on FluxCast)
 wordmark/  fastfetch/ KAMAL reload cover, boot splash (+ pacman hook), Fastfetch emblem

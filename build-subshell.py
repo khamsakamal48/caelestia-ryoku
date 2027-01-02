@@ -11,7 +11,7 @@ upstream-style `Caelestia.*` imports rewritten the way the official port does),
 applies layer/patches.py (exact replacements that fail loudly when the official
 file moves on), then runs Ryostore's own tools on the result: upstream.py derive
 (scheme presets), build.py (validation, manifest.json, registry.json), the
-item's tests and a QML compile check.
+item's tests, a QML compile check and layer/tools/check_layer.py.
 
 To take a newer official Caelestia: bump RYOSTORE_REV, re-run, fix any patch
 that no longer applies, then re-run ./install.sh.
@@ -64,7 +64,9 @@ def ryostore_checkout():
     if not (RYOSTORE / ".git").is_dir():
         shutil.rmtree(RYOSTORE, ignore_errors=True)
         RYOSTORE.parent.mkdir(parents=True, exist_ok=True)
-        run(["git", "clone", "--quiet", RYOSTORE_REPO, str(RYOSTORE)])
+        # Only the files used here: the whole store, with its history, is close to 1 GB.
+        run(["git", "clone", "--quiet", "--filter=blob:none", "--no-checkout", RYOSTORE_REPO, str(RYOSTORE)])
+        run(["git", "-C", str(RYOSTORE), "sparse-checkout", "set", "tools", f"subshells/{OFFICIAL_ID}"])
     have = subprocess.run(["git", "-C", str(RYOSTORE), "cat-file", "-e", RYOSTORE_REV + "^{commit}"],
                           capture_output=True).returncode == 0
     if not have:
@@ -224,6 +226,10 @@ entry = "qml/components/sidebar/{ITEM_ID}-controls/Main.qml"
     r = subprocess.run([sys.executable, "-B", "check_qml.py"], cwd=tools, input=paths, capture_output=True)
     if r.returncode:
         die("QML compile check failed:\n" + r.stderr.decode()[-4000:])
+    r = subprocess.run([sys.executable, "-I", str(LAYER / "tools" / "check_layer.py"), str(item / "qml"), str(src / "qml"),
+                        *map(str, sorted(touched))], capture_output=True, text=True)
+    if r.returncode:
+        die("the shell would refuse to load this:\n" + r.stderr)
     return version, official_version
 
 

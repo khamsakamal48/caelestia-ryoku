@@ -1,0 +1,86 @@
+name: Check
+
+# Both machines install the same Caelestia: build it on Intel and on ARM and compare.
+# Once a week, say when Ryostore has a newer Caelestia than the one pinned here.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    outputs:
+      X64: ${{ steps.digest.outputs.X64 }}
+      ARM64: ${{ steps.digest.outputs.ARM64 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install the QML compiler
+        run: |
+          pip install --quiet --only-binary=:all: PySide6-Essentials==6.12.1
+      - name: Check the scripts
+        run: git ls-files '*.sh' | xargs -n1 bash -n
+      - name: Test the .ovpn import
+        run: python3 -I layer/tools/test_ovpn_import.py
+      - name: Build Caelestia
+        run: python3 -I build-subshell.py
+      - id: digest
+        run: |
+          digest=$(find store -type f -printf '%m %p\n' | LC_ALL=C sort -k2 | while read -r mode file; do
+              echo "$mode $(sha256sum "$file")"; done | sha256sum | cut -d' ' -f1)
+          echo "$RUNNER_ARCH=$digest" | tee -a "$GITHUB_OUTPUT"
+
+  same:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Intel and ARM get the same Caelestia
+        env:
+          X64: ${{ needs.build.outputs.X64 }}
+          ARM64: ${{ needs.build.outputs.ARM64 }}
+        run: |
+          echo "Intel $X64"; echo "ARM   $ARM64"
+          [[ -n $X64 && $X64 == "$ARM64" ]]
+
+  newer:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Open an issue when Ryostore has a newer Caelestia
+        run: |
+          set -euo pipefail
+          item() { curl -fsSL --retry 3 "https://raw.githubusercontent.com/Ryoku-dev/ryostore/$1/subshells/caelestia/item.toml" | sed -n 's/^version = "\(.*\)"/\1/p'; }
+          rev=$(sed -n 's/^RYOSTORE_REV = "\([0-9a-f]*\)".*/\1/p' build-subshell.py)
+          have=$(item "$rev"); new=$(item unstable-dev)
+          [[ -n $have && -n $new ]]
+          echo "pinned $have, newest $new"
+          [[ $have != "$new" ]] || exit 0
+          title="Caelestia $new is in Ryostore (pinned: $have)"
+          if gh issue list --state all --limit 200 --json title --jq '.[].title' | grep -qxF "$title"; then
+              echo "already reported"; exit 0
+          fi
+          gh issue create --title "$title" --body "Bump \`RYOSTORE_REV\` in \`build-subshell.py\` to a commit of Ryostore's \`unstable-dev\` with this version, run \`python3 -I build-subshell.py\` and fix what it names, then \`./install.sh\`. One bump covers the Intel laptop and the Mac.
+
+          Changes: https://github.com/Ryoku-dev/ryostore/compare/$rev...unstable-dev"
