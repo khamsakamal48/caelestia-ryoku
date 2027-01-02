@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Caelestia.Scheme
 import shell.services as R
 import "../../services"
 import "../../utils"

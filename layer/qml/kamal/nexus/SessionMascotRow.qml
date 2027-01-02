@@ -14,8 +14,7 @@ ColumnLayout {
         id: picker
 
         title: Tr.tr("Select a session menu image")
-        filterLabel: Tr.tr("Image files")
-        filters: ["gif", "png", "webp"]
+        nameFilters: ["*.gif", "*.png", "*.webp"]
         onAccepted: path => GlobalConfig.paths.sessionGif = path
     }
 

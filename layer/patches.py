@@ -7,22 +7,22 @@
 # content hash, so every change installs as a new version anyway.
 LAYER_VERSION = "1"
 
-# The two lines between a notification button's fillWidth and its icon, shared
-# by the close and copy buttons; the icon line tells the two apart.
-_NOTIF_BTN_COLOURS = (
-    "                    inactiveColour: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3secondary : Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)\n"
-    "                    inactiveOnColour: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3onSecondary : Colours.palette.m3onSurfaceVariant\n"
-    "                    ")
+# The head of a notification's close and copy buttons; the icon line after it
+# tells the two apart.
+_NOTIF_BTN = (
+    "        fillWidth: root.notif.%s.length === 0\n"
+    "        inactiveColour: root.fillColour\n"
+    "        inactiveOnColour: root.buttonTextColour\n")
 
 PATCHES = [
     # ── identity: scheme presets belong to this item, not the official one ──
     ("qml/port/state/SchemePresets.qml",
      'Ryoku.Shells.item("caelestia")', 'Ryoku.Shells.item("@ITEM_ID@")'),
     ("qml/port/state/SchemePresets.qml",
-     'applied?.item === "caelestia"', 'applied?.item === "@ITEM_ID@"'),
-    ("qml/modules/launcher/services/Schemes.qml",
-     '["ryoku-shell", "shells", "apply", "caelestia", modelData.id]',
-     '["ryoku-shell", "shells", "apply", "@ITEM_ID@", modelData.id]'),
+     'look?.item === "caelestia"', 'look?.item === "@ITEM_ID@"'),
+    ("qml/port/scheme/Colours.qml",
+     '["ryoku-shell", "shells", "apply", "caelestia", preset.id]',
+     '["ryoku-shell", "shells", "apply", "@ITEM_ID@", preset.id]'),
 
     # ── tray: Ryoku's tray daemon (R.Tray), not Quickshell's SystemTray ──
     # Ryoku's watcher announces items as ":1.x" but withdraws them as
@@ -90,14 +90,17 @@ PATCHES = [
     ("qml/modules/drawers/ContentWindow.qml",
      "            root.screenState.sidebar = false;\n            root.screenState.dashboard = false;\n            panels.popouts.hasCurrent = false;",
      "            root.screenState.sidebar = false;\n            root.screenState.controls = false;\n            root.screenState.dashboard = false;\n            panels.popouts.hasCurrent = false;"),
+    ("qml/modules/drawers/PanelBlobs.qml",
+     "    readonly property alias notifications: notifsBg\n",
+     "    readonly property alias notifications: notifsBg\n    readonly property alias controls: controlsBg\n"),
+    ("qml/modules/drawers/PanelBlobs.qml",
+     "    PanelBg {\n        id: notifsBg\n",
+     "    PanelBg {\n        id: controlsBg\n\n        panel: root.panels.controls\n        deformAmount: 0.05\n    }\n\n"
+     "    PanelBg {\n        id: notifsBg\n"),
     ("qml/modules/drawers/ContentWindow.qml",
-     "        PanelBg {\n            id: notifsBg\n",
-     "        PanelBg {\n            id: controlsBg\n\n            panel: panels.controls\n            deformAmount: 0.05\n        }\n\n"
-     "        PanelBg {\n            id: notifsBg\n"),
-    ("qml/modules/drawers/ContentWindow.qml",
-     "            osd.transform: Matrix4x4 {\n                matrix: osdBg.deformMatrix\n            }\n",
-     "            osd.transform: Matrix4x4 {\n                matrix: osdBg.deformMatrix\n            }\n"
-     "            controls.transform: Matrix4x4 {\n                matrix: controlsBg.deformMatrix\n            }\n"),
+     "            osd.transform: Matrix4x4 {\n                matrix: blobs.osd.deformMatrix\n            }\n",
+     "            osd.transform: Matrix4x4 {\n                matrix: blobs.osd.deformMatrix\n            }\n"
+     "            controls.transform: Matrix4x4 {\n                matrix: blobs.controls.deformMatrix\n            }\n"),
     ("qml/modules/drawers/Regions.qml",
      "    R {\n        panel: root.panels.notifications\n",
      "    R {\n        panel: root.panels.controls\n        x: root.win.width - width\n"
@@ -121,19 +124,19 @@ PATCHES = [
     ("qml/modules/nexus/pages/WallpaperAndStyle.qml", 'import "../common"\n',
      'import "../common"\nimport "../../../kamal/services" as Kamal\n'),
     ("qml/modules/nexus/pages/WallpaperAndStyle.qml",
-     'Colours.setMode(checked ? "dark" : "light")', 'Kamal.QuickActions.requestMode(checked ? "dark" : "light")'),
+     'Colours.setMode(checked ? ColoursImpl.Dark : ColoursImpl.Light)', 'Kamal.QuickActions.requestMode(checked ? "dark" : "light")'),
     ("qml/modules/launcher/services/Actions.qml", 'import "../../../utils"\n',
      'import "../../../utils"\nimport "../../../kamal/services" as Kamal\n'),
     ("qml/modules/launcher/services/Actions.qml",
-     "Colours.setMode(command[1])", "Kamal.QuickActions.requestMode(command[1])"),
+     'Colours.setMode(command[1] === "light" ? ColoursImpl.Light : ColoursImpl.Dark)', "Kamal.QuickActions.requestMode(command[1])"),
     ("qml/modules/utilities/cards/Toggles.qml", 'import "../../bar/popouts" as BarPopouts\n',
      'import "../../bar/popouts" as BarPopouts\nimport "../../../kamal/services"\nimport shell.services as R\n'),
     ("qml/modules/utilities/cards/Toggles.qml",
      "            seenIds.add(item.id);\n            return true;\n        });\n    }",
      "            seenIds.add(item.id);\n            return true;\n        }).concat([\"darkMode\", \"nightLight\", \"airplane\", \"mirror\", \"zoom\", \"breaks\"].filter(id => !seenIds.has(id) && ((id !== \"mirror\" && id !== \"zoom\") || Displays.hasExternal)).map(id => ({\n                id,\n                enabled: true\n            })));\n    }"),
     ("qml/modules/utilities/cards/Toggles.qml",
-     "    color: Colours.tPalette.m3surfaceContainer\n",
-     "    color: Colours.tPalette.m3surfaceContainer\n\n    onVisibleChanged: if (visible) Displays.refresh()\n    Component.onCompleted: Displays.refresh()\n"),
+     "    color: Colours.tPalette.surfaceContainer\n",
+     "    color: Colours.tPalette.surfaceContainer\n\n    onVisibleChanged: if (visible) Displays.refresh()\n    Component.onCompleted: Displays.refresh()\n"),
     ("qml/modules/utilities/cards/Toggles.qml", 'icon: "vpn_key"', 'icon: "vpn_lock"'),
     ("qml/modules/utilities/cards/Toggles.qml",
      "                DelegateChoice {\n                    roleValue: \"vpn\"",
@@ -144,12 +147,12 @@ PATCHES = [
      "                DelegateChoice {\n                    roleValue: \"zoom\"\n                    delegate: Toggle {\n                        icon: \"zoom_in\"\n                        checked: Displays.targetScale > 1.01\n                        enabled: Displays.canZoom\n                        stateText: `${+Displays.targetScale.toFixed(2)}x`\n                        onClicked: Displays.toggleZoom()\n                    }\n                }\n"
      "                DelegateChoice {\n                    roleValue: \"vpn\""),
     ("qml/modules/utilities/cards/Toggles.qml",
-     "    component Toggle: IconButton {\n        inactiveColour: Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)\n        fillWidth: true\n        isToggle: true\n        isRound: true\n        shapeMorph: true\n    }",
-     '    function tipFor(icon: string): var {\n        const tips = {\n            wifi: [Tr.tr("Wi-Fi"), Tr.tr("Turn the wireless radio on or off")],\n            bluetooth: [Tr.tr("Bluetooth"), Tr.tr("Turn the Bluetooth radio on or off")],\n            mic: [Tr.tr("Microphone"), Tr.tr("Mute or unmute the default input. Lit means live")],\n            settings: [Tr.tr("Settings"), Tr.tr("Open Nexus, Caelestia\'s settings")],\n            gamepad: [Tr.tr("Game mode"), Tr.tr("Strips animations, blur and gaps and tunes the system for low latency. Only on AC power")],\n            notifications_off: [Tr.tr("Do not disturb"), Tr.tr("Silence popups and sounds; notifications still collect in the sidebar")],\n            vpn_lock: [Tr.tr("VPN"), Tr.tr("Connect or disconnect %1").arg(VPN.active.displayName)],\n            dark_mode: [Tr.tr("Dark mode"), Tr.tr("Switch the whole desktop between light and dark. With Sun or Automatic on, only until the next sunrise or sunset")],\n            light_mode: [Tr.tr("Dark mode"), Tr.tr("Switch the whole desktop between light and dark. With Sun or Automatic on, only until the next sunrise or sunset")],\n            wb_incandescent: [Tr.tr("Night light"), Tr.tr("Warm the screen colour to ease eye strain at night")],\n            flight: [Tr.tr("Airplane mode"), Tr.tr("Turn Wi-Fi and Bluetooth off together, or back on")],\n            screen_share: [Tr.tr("Mirror displays"), Displays.mirrored ? Tr.tr("The laptop screen is shown on every display. Click to extend again") : Displays.internal ? Tr.tr("Show the laptop screen on the external display too, or extend back") : Tr.tr("Open the laptop lid to mirror its screen")],\n            zoom_in: [Tr.tr("Display zoom"), Displays.mirrored ? Tr.tr("Extend the displays first; a mirror copies the laptop screen") : Tr.tr("Make everything on %1 normal size (1x) or twice as big (2x). Remembered for this display").arg(Displays.targetLabel)]\n        };\n        return tips[icon] ?? [icon, ""];\n    }\n\n    component Toggle: IconButton {\n        id: tgl\n\n        readonly property var tipInfo: root.tipFor(icon)\n        property string stateText\n        readonly property string tipState: stateText || (isToggle ? (checked ? Tr.tr("On") : Tr.tr("Off")) : "")\n        property bool tipShown\n\n        function placeTip(): void {\n            const p = root.mapFromItem(tgl, tgl.width / 2, 0);\n            tip.x = Math.max(0, Math.min(root.width - tip.width, p.x - tip.width / 2));\n            tip.y = p.y - tip.height - Tokens.spacing.small;\n        }\n\n        inactiveColour: Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)\n        fillWidth: true\n        isToggle: true\n        isRound: true\n        shapeMorph: true\n\n        HoverHandler {\n            id: hover\n\n            onHoveredChanged: {\n                if (!hovered)\n                    tgl.tipShown = false;\n            }\n        }\n\n        Timer {\n            interval: 450\n            running: hover.hovered\n            onTriggered: {\n                tgl.tipShown = true;\n                tgl.placeTip();\n            }\n        }\n\n        StyledRect {\n            id: tip\n\n            parent: root\n            visible: tgl.tipShown\n            z: 1000\n            width: 220\n            height: tipText.implicitHeight + Tokens.padding.medium * 2\n            radius: Tokens.rounding.small\n            color: Colours.palette.m3inverseSurface\n\n            Column {\n                id: tipText\n\n                x: Tokens.padding.large\n                y: Tokens.padding.medium\n                width: parent.width - Tokens.padding.large * 2\n                spacing: 2\n\n                StyledText {\n                    width: parent.width\n                    text: tgl.tipState ? `${tgl.tipInfo[0]} · ${tgl.tipState}` : tgl.tipInfo[0]\n                    color: Colours.palette.m3inverseOnSurface\n                    font.weight: Font.Medium\n                    wrapMode: Text.WordWrap\n                }\n\n                StyledText {\n                    width: parent.width\n                    visible: text.length > 0\n                    text: tgl.tipInfo[1]\n                    color: Colours.palette.m3inverseOnSurface\n                    opacity: 0.8\n                    wrapMode: Text.WordWrap\n                }\n            }\n        }\n    }'),
+     "    component Toggle: IconButton {\n        inactiveColour: Colours.layer(Colours.palette.surfaceContainerHighest, 2)\n        fillWidth: true\n        isToggle: true\n        isRound: true\n        shapeMorph: true\n    }",
+     '    function tipFor(icon: string): var {\n        const tips = {\n            wifi: [Tr.tr("Wi-Fi"), Tr.tr("Turn the wireless radio on or off")],\n            bluetooth: [Tr.tr("Bluetooth"), Tr.tr("Turn the Bluetooth radio on or off")],\n            mic: [Tr.tr("Microphone"), Tr.tr("Mute or unmute the default input. Lit means live")],\n            settings: [Tr.tr("Settings"), Tr.tr("Open Nexus, Caelestia\'s settings")],\n            gamepad: [Tr.tr("Game mode"), Tr.tr("Strips animations, blur and gaps and tunes the system for low latency. Only on AC power")],\n            notifications_off: [Tr.tr("Do not disturb"), Tr.tr("Silence popups and sounds; notifications still collect in the sidebar")],\n            vpn_lock: [Tr.tr("VPN"), Tr.tr("Connect or disconnect %1").arg(VPN.active.displayName)],\n            dark_mode: [Tr.tr("Dark mode"), Tr.tr("Switch the whole desktop between light and dark. With Sun or Automatic on, only until the next sunrise or sunset")],\n            light_mode: [Tr.tr("Dark mode"), Tr.tr("Switch the whole desktop between light and dark. With Sun or Automatic on, only until the next sunrise or sunset")],\n            wb_incandescent: [Tr.tr("Night light"), Tr.tr("Warm the screen colour to ease eye strain at night")],\n            flight: [Tr.tr("Airplane mode"), Tr.tr("Turn Wi-Fi and Bluetooth off together, or back on")],\n            screen_share: [Tr.tr("Mirror displays"), Displays.mirrored ? Tr.tr("The laptop screen is shown on every display. Click to extend again") : Displays.internal ? Tr.tr("Show the laptop screen on the external display too, or extend back") : Tr.tr("Open the laptop lid to mirror its screen")],\n            zoom_in: [Tr.tr("Display zoom"), Displays.mirrored ? Tr.tr("Extend the displays first; a mirror copies the laptop screen") : Tr.tr("Make everything on %1 normal size (1x) or twice as big (2x). Remembered for this display").arg(Displays.targetLabel)]\n        };\n        return tips[icon] ?? [icon, ""];\n    }\n\n    component Toggle: IconButton {\n        id: tgl\n\n        readonly property var tipInfo: root.tipFor(icon)\n        property string stateText\n        readonly property string tipState: stateText || (isToggle ? (checked ? Tr.tr("On") : Tr.tr("Off")) : "")\n        property bool tipShown\n\n        function placeTip(): void {\n            const p = root.mapFromItem(tgl, tgl.width / 2, 0);\n            tip.x = Math.max(0, Math.min(root.width - tip.width, p.x - tip.width / 2));\n            tip.y = p.y - tip.height - Tokens.spacing.small;\n        }\n\n        inactiveColour: Colours.layer(Colours.palette.surfaceContainerHighest, 2)\n        fillWidth: true\n        isToggle: true\n        isRound: true\n        shapeMorph: true\n\n        HoverHandler {\n            id: hover\n\n            onHoveredChanged: {\n                if (!hovered)\n                    tgl.tipShown = false;\n            }\n        }\n\n        Timer {\n            interval: 450\n            running: hover.hovered\n            onTriggered: {\n                tgl.tipShown = true;\n                tgl.placeTip();\n            }\n        }\n\n        StyledRect {\n            id: tip\n\n            parent: root\n            visible: tgl.tipShown\n            z: 1000\n            width: 220\n            height: tipText.implicitHeight + Tokens.padding.medium * 2\n            radius: Tokens.rounding.small\n            color: Colours.palette.inverseSurface\n\n            Column {\n                id: tipText\n\n                x: Tokens.padding.large\n                y: Tokens.padding.medium\n                width: parent.width - Tokens.padding.large * 2\n                spacing: 2\n\n                StyledText {\n                    width: parent.width\n                    text: tgl.tipState ? `${tgl.tipInfo[0]} · ${tgl.tipState}` : tgl.tipInfo[0]\n                    color: Colours.palette.inverseOnSurface\n                    font.weight: Font.Medium\n                    wrapMode: Text.WordWrap\n                }\n\n                StyledText {\n                    width: parent.width\n                    visible: text.length > 0\n                    text: tgl.tipInfo[1]\n                    color: Colours.palette.inverseOnSurface\n                    opacity: 0.8\n                    wrapMode: Text.WordWrap\n                }\n            }\n        }\n    }'),
     ("qml/modules/utilities/cards/Toggles.qml",
      '                DelegateChoice {\n                    roleValue: "vpn"\n',
      '                DelegateChoice {\n                    roleValue: "breaks"\n                    delegate: Toggle {\n'
-     '                        icon: "self_improvement"\n                        inactiveOnColour: Colours.palette.m3onSurfaceVariant\n                        isToggle: false\n'
+     '                        icon: "self_improvement"\n                        inactiveOnColour: Colours.palette.onSurfaceVariant\n                        isToggle: false\n'
      '                        stateText: Breaks.settings.moveEnabled ? Tr.tr("next in %1").arg(Breaks.fmtIn(Breaks.nextMoveIn)) : Tr.tr("reminders off")\n'
      '                        onClicked: {\n                            root.screenState.utilities = false;\n                            Breaks.startNow("movement");\n                        }\n                    }\n                }\n'
      '                DelegateChoice {\n                    roleValue: "vpn"\n'),
@@ -185,61 +188,96 @@ PATCHES = [
     # ── notifications: the freedesktop "default" action ──
     # Apps (kitty, browsers, chat clients) send a "default" action with no
     # label, meant to run when the notification itself is clicked. The port
-    # drew it as an empty pill and only ran actions on click behind the hidden
+    # draws it as an empty pill and only runs actions on click behind the hidden
     # notifs.actionOnClick setting. Clicking a popup now runs "default" and
-    # dismisses it; "default" is no longer drawn as a button.
-    ("qml/modules/notifications/Notification.qml",
-     "    readonly property bool hasAppIcon: modelData.appIcon.length > 0\n",
-     "    readonly property bool hasAppIcon: modelData.appIcon.length > 0\n"
-     "    readonly property var defaultAction: modelData.actions.find(a => a.identifier === \"default\") ?? null // kamal\n"
-     "    readonly property var buttonActions: modelData.actions.filter(a => a.identifier !== \"default\") // kamal\n"),
-    ("qml/modules/notifications/Notification.qml",
-     "cursorShape: root.expanded && body.hoveredLink ? Qt.PointingHandCursor : pressed ? Qt.ClosedHandCursor : undefined",
-     "cursorShape: root.expanded && body.hoveredLink ? Qt.PointingHandCursor : pressed ? Qt.ClosedHandCursor : root.defaultAction ? Qt.PointingHandCursor : undefined"),
-    ("qml/modules/notifications/Notification.qml",
-     "        onClicked: event => {\n"
-     "            if (!GlobalConfig.notifs.actionOnClick || event.button !== Qt.LeftButton)\n"
-     "                return;\n",
-     "        onClicked: event => {\n"
-     "            if (event.button !== Qt.LeftButton || Math.abs(root.x) > 0)\n"
-     "                return;\n"
-     "            if (root.defaultAction) {\n"
-     "                root.defaultAction.invoke();\n"
-     "                root.modelData.popup = false;\n"
-     "                return;\n"
+    # dismisses it; "default" is no longer drawn as a button. A closed group
+    # answers for its newest notification. The rows, cards and swipe area are
+    # shared by the popups, the drawer and the lock screen, so a row only
+    # reports the click ("activated") and the popups and the drawer act on it.
+    ("qml/port/models/NotifData.qml",
+     "    property var actions: []\n",
+     "    property var actions: []\n"
+     "    readonly property var defaultAction: actions.find(a => a.identifier === \"default\") ?? null // kamal\n"
+     "    readonly property var buttonActions: actions.filter(a => a.identifier !== \"default\") // kamal\n"),
+    ("qml/components/widgets/notifs/NotifActions.qml",
+     "        model: root.notif.actions\n",
+     "        model: root.notif.buttonActions\n"),
+    ("qml/components/widgets/notifs/NotifActions.qml",
+     _NOTIF_BTN % "actions" + "        icon: \"close\"", _NOTIF_BTN % "buttonActions" + "        icon: \"close\""),
+    ("qml/components/widgets/notifs/NotifActions.qml",
+     _NOTIF_BTN % "actions" + "        icon: copyTimer", _NOTIF_BTN % "buttonActions" + "        icon: copyTimer"),
+    ("qml/components/widgets/notifs/NotifSwipeArea.qml",
+     "    property bool hoveringLink\n",
+     "    property bool hoveringLink\n    property bool clickable // kamal\n"),
+    ("qml/components/widgets/notifs/NotifSwipeArea.qml",
+     "pressedButtons === Qt.LeftButton ? Qt.ClosedHandCursor : undefined",
+     "pressedButtons === Qt.LeftButton ? Qt.ClosedHandCursor : clickable ? Qt.PointingHandCursor : undefined"),
+    ("qml/components/widgets/notifs/NotifGroupList.qml",
+     "    signal linkActivated(notif: NotifData)\n",
+     "    signal linkActivated(notif: NotifData)\n"
+     "    signal activated(notif: NotifData) // kamal\n"
+     "    property bool clickable // kamal\n"),
+    ("qml/components/widgets/notifs/NotifGroupList.qml",
+     "            hoveringLink: !!notifInner.body?.hoveredLink\n",
+     "            hoveringLink: !!notifInner.body?.hoveredLink\n"
+     "            clickable: root.clickable || !!modelData.defaultAction\n"),
+    ("qml/components/widgets/notifs/NotifGroupList.qml",
+     "                if (GlobalConfig.notifs.actionOnClick && event.button === Qt.LeftButton && !dragged)\n"
+     "                    modelData.invokeDefaultAction();\n",
+     "                if (event.button === Qt.LeftButton && !dragged)\n"
+     "                    root.activated(modelData);\n"),
+    ("qml/components/widgets/notifs/NotifGroupCard.qml",
+     "    signal linkActivated(notif: NotifData)\n",
+     "    signal linkActivated(notif: NotifData)\n"
+     "    signal activated(notif: NotifData) // kamal\n"
+     "    property bool clickable // kamal\n"),
+    ("qml/components/widgets/notifs/NotifGroupCard.qml",
+     "                onLinkActivated: notif => root.linkActivated(notif)\n",
+     "                onLinkActivated: notif => root.linkActivated(notif)\n"
+     "                clickable: root.clickable\n"
+     "                onActivated: notif => root.activated(notif)\n"),
+    ("qml/modules/notifications/Content.qml",
+     "        function holdPopups(): void {\n",
+     "        function activate(n: NotifData): void { // kamal\n"
+     "            if (n?.defaultAction) {\n"
+     "                n.defaultAction.invoke();\n"
+     "                popups.dismiss(n);\n"
+     "            } else if (GlobalConfig.notifs.actionOnClick) {\n"
+     "                n?.invokeDefaultAction();\n"
      "            }\n"
-     "            if (!GlobalConfig.notifs.actionOnClick)\n"
-     "                return;\n"),
-    ("qml/modules/notifications/Notification.qml",
-     "                    model: root.modelData.actions\n",
-     "                    model: root.buttonActions\n"),
-    ("qml/modules/notifications/Notification.qml",
-     "fillWidth: root.modelData.actions.length === 0\n" + _NOTIF_BTN_COLOURS + "icon: \"close\"",
-     "fillWidth: root.buttonActions.length === 0\n" + _NOTIF_BTN_COLOURS + "icon: \"close\""),
-    ("qml/modules/notifications/Notification.qml",
-     "fillWidth: root.modelData.actions.length === 0\n" + _NOTIF_BTN_COLOURS + "icon: copyTimer",
-     "fillWidth: root.buttonActions.length === 0\n" + _NOTIF_BTN_COLOURS + "icon: copyTimer"),
-    ("qml/modules/sidebar/NotifActionList.qml",
-     "                    ...(root.notif?.actions ?? []),\n",
-     "                    ...(root.notif?.actions ?? []).filter(a => a.identifier !== \"default\"),\n"),
+     "        }\n\n"
+     "        function holdPopups(): void {\n"),
+    ("qml/modules/notifications/Content.qml",
+     "                expanded: wrapper.expanded\n\n",
+     "                expanded: wrapper.expanded\n"
+     "                clickable: (card.single || !wrapper.expanded) && !!card.notifs[0]?.defaultAction\n\n"),
+    ("qml/modules/notifications/Content.qml",
+     "                    if (GlobalConfig.notifs.actionOnClick && event.button === Qt.LeftButton && !dragged && card.single)\n"
+     "                        card.notifs[0].invokeDefaultAction();\n",
+     "                    if (event.button === Qt.LeftButton && !dragged && (card.single || !wrapper.expanded))\n"
+     "                        wrapper.activate(card.notifs[0] ?? null);\n"),
+    ("qml/modules/notifications/Content.qml",
+     "                    onLinkActivated: notif => popups.dismiss(notif)\n",
+     "                    onLinkActivated: notif => popups.dismiss(notif)\n"
+     "                    onActivated: notif => wrapper.activate(notif)\n"),
 
     # ── notification drawer: click a notification to go to its app ──
-    # A row runs the app's "default" action when it has one; otherwise it focuses
-    # the app's window (workspace and all), preferring one whose title matches
-    # the notification's summary, and closes the drawer.
+    # A row runs the app's "default" action when it has one, and focuses the
+    # app's window (workspace and all), preferring one whose title matches the
+    # notification's summary, then closes the drawer.
     # Upstream's dispatcher shim has no window focus; add it (Wm brings the workspace along).
     ("qml/port/hyprland/Hyprland.qml",
      "        case \"focus\":\n            const step",
      "        case \"focus\":\n            if (client) {\n                Wm.focusWindow(client.wmId);\n                break;\n            }\n            const step"),
-    ("qml/modules/sidebar/Notif.qml",
-     "    TextMetrics {\n        id: summaryHeightMetrics\n",
-     "    function goToApp(): void { // kamal\n"
-     "        const n = root.modelData;\n"
-     "        const def = (n?.actions ?? []).find(a => a.identifier === \"default\");\n"
-     "        if (def)\n"
-     "            def.invoke();\n"
-     "        const app = String(n?.appName ?? \"\").toLowerCase();\n"
-     "        const summary = String(n?.summary ?? \"\").toLowerCase();\n"
+    ("qml/modules/sidebar/NotifDockList.qml",
+     "    onViewportAdjustNeeded: d => {\n",
+     "    function goToApp(n: NotifData): void { // kamal\n"
+     "        if (!n)\n"
+     "            return;\n"
+     "        const def = n.defaultAction;\n"
+     "        const app = n.appName.toLowerCase();\n"
+     "        const summary = n.summary.toLowerCase();\n"
+     "        def?.invoke();\n"
      "        const wins = Hypr.toplevels.values.filter(w => app && String(w.lastIpcObject?.class ?? \"\").toLowerCase() === app);\n"
      "        const win = wins.find(w => summary && String(w.title ?? \"\").toLowerCase().includes(summary)) ?? wins.find(w => !w.activated) ?? wins[0];\n"
      "        if (win)\n"
@@ -247,29 +285,20 @@ PATCHES = [
      "        if (win || def)\n"
      "            root.screenState.sidebar = false;\n"
      "    }\n\n"
-     "    StateLayer { // kamal\n"
-     "        anchors.fill: parent\n"
-     "        radius: root.radius\n"
-     "        color: Colours.palette.m3onSurface\n"
-     "        cursorShape: Qt.PointingHandCursor\n"
-     "        onClicked: root.goToApp()\n"
-     "    }\n\n"
-     "    TextMetrics {\n        id: summaryHeightMetrics\n"),
-
-    # ── notifications: the empty-list picture is laid out at its pixel width, so
-    # a scaled display shows it wider than the panel, with both sides cut off ──
-    ("qml/modules/sidebar/NotifDock.qml",
-     "                    source: Paths.absolutePath(Config.paths.noNotifsPic)\n",
-     "                    Layout.alignment: Qt.AlignHCenter\n"
-     "                    Layout.preferredWidth: clipRect.width * 0.8\n"
-     "                    Layout.preferredHeight: implicitWidth > 0 ? clipRect.width * 0.8 * implicitHeight / implicitWidth : 0\n"
-     "                    source: Paths.absolutePath(Config.paths.noNotifsPic)\n"),
-    ("qml/modules/lock/NotifDock.qml",
-     "                    source: Paths.absolutePath(Config.paths.lockNoNotifsPic)\n",
-     "                    Layout.alignment: Qt.AlignHCenter\n"
-     "                    Layout.preferredWidth: clipRect.width * 0.8\n"
-     "                    Layout.preferredHeight: implicitWidth > 0 ? clipRect.width * 0.8 * implicitHeight / implicitWidth : 0\n"
-     "                    source: Paths.absolutePath(Config.paths.lockNoNotifsPic)\n"),
+     "    onViewportAdjustNeeded: d => {\n"),
+    ("qml/modules/sidebar/NotifDockList.qml",
+     "            onDismissed: closeAll()\n",
+     "            onDismissed: closeAll()\n"
+     "            clickable: card.single || !expanded\n"
+     "            onClicked: event => {\n"
+     "                if (event.button === Qt.LeftButton && !dragged && (card.single || !expanded))\n"
+     "                    root.goToApp(card.notifs[0] ?? null);\n"
+     "            }\n"),
+    ("qml/modules/sidebar/NotifDockList.qml",
+     "                onLinkActivated: root.screenState.sidebar = false\n",
+     "                onLinkActivated: root.screenState.sidebar = false\n"
+     "                clickable: true\n"
+     "                onActivated: notif => root.goToApp(notif)\n"),
 
     # ── VPN: openvpn3's browser login returns before the tunnel is up ──
     # Keep polling the status (2 s, up to 90 s; 5 min for an openvpn3 login) after a
@@ -332,11 +361,11 @@ PATCHES = [
      '    property bool syncing: false\n',
      '    property bool syncing: false\n    property int openFileDialogs: 0\n'),
     ('qml/components/filedialog/FileDialog.qml',
-     'import "../../services"\n',
-     'import "../../services"\nimport "../../port/state"\n'),
+     'import "../../port/scheme"\n',
+     'import "../../port/scheme"\nimport "../../port/state"\n'),
     ('qml/components/filedialog/FileDialog.qml',
-     '        title: loader.title\n',
-     '        title: loader.title\n\n        Component.onCompleted: RuntimeState.openFileDialogs++\n        Component.onDestruction: RuntimeState.openFileDialogs--\n'),
+     '        Component.onCompleted: {\n            if (dState.save) {\n',
+     '        Component.onDestruction: RuntimeState.openFileDialogs--\n        Component.onCompleted: {\n            RuntimeState.openFileDialogs++;\n            if (dState.save) {\n'),
     ('qml/modules/bar/popouts/Wrapper.qml',
      'import "../../../services"\n',
      'import "../../../services"\nimport "../../../port/state"\n'),
@@ -440,12 +469,12 @@ PATCHES = [
      '        onExited: code => {\n            if (code === 0)\n                Quickshell.execDetached(["systemctl", "hibernate"]);\n            else\n                root.suspend();\n        }\n    }'),
     ('qml/port/services/SessionManager.qml',
      'import Quickshell\n', 'import Quickshell\nimport Quickshell.Io\n'),
-    ('qml/utils/Paths.qml',
-     'import "../config"\n',
-     'import "../config"\nimport Ryoku.Ui.Singletons as RUi\n'),
-    ('qml/utils/Paths.qml',
-     'Quickshell.env("CAELESTIA_RECORDINGS_DIR") || `${videos}/Recordings`',
-     'Quickshell.env("CAELESTIA_RECORDINGS_DIR") || RUi.Paths.recordingsDir || `${videos}/Recordings` // kamal: Ryoku recorder folder'),
+    ('qml/config/LibConfig.qml',
+     'import "../utils"\n',
+     'import "../utils"\nimport Ryoku.Ui.Singletons as RUi\n'),
+    ('qml/config/LibConfig.qml',
+     'Quickshell.env("CAELESTIA_RECORDINGS_DIR") || `',
+     'Quickshell.env("CAELESTIA_RECORDINGS_DIR") || RUi.Paths.recordingsDir || `'),
 
     # ── the item's own type test: Quickshell types our layer uses ──
     # JsonAdapter (Quickshell.Io) holds breaks.json / ai-usage.json; IdleMonitor

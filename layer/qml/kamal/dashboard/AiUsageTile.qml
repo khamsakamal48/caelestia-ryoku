@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import "../../components"
 import "../../components/controls"
 import "../../services"
@@ -37,7 +38,7 @@ Item {
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
-                fillColor: Colours.palette.m3primary
+                fillColor: Colours.palette.primary
                 strokeColor: "transparent"
                 scale: Qt.size(logo.size / 24, logo.size / 24)
 
@@ -63,7 +64,7 @@ Item {
 
         required property string label
         required property real pct
-        readonly property color accent: Math.round(pct * 100) >= AiUsage.settings.warnThreshold ? Colours.palette.m3error : Colours.palette.m3primary
+        readonly property color accent: Math.round(pct * 100) >= AiUsage.settings.warnThreshold ? Colours.palette.error : Colours.palette.primary
 
         implicitSize: 52
         strokeWidth: Tokens.sizes.dashboard.resourceProgressThickness

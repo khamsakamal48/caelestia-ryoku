@@ -8,6 +8,7 @@ import Quickshell.Wayland
 import shell.services as R
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import "../../components"
 import "../../components/controls"
 import "../../port/multimedia"
@@ -31,7 +32,7 @@ PanelWindow {
     readonly property color fg: "#F4F4F6"
     readonly property color fgBody: Qt.alpha(fg, 0.78)
     readonly property color fgCaption: Qt.alpha(fg, 0.6)
-    readonly property color accent: Breaks.committed ? Colours.palette.m3tertiaryFixedDim : Colours.palette.m3primaryFixedDim
+    readonly property color accent: Breaks.committed ? Colours.palette.tertiaryFixedDim : Colours.palette.primaryFixedDim
     readonly property string backAt: Qt.formatTime(new Date(Breaks.breakStart + Breaks.breakLen * 1000), Units.twelveHourClock ? "h:mm AP" : "hh:mm")
 
     visible: shown || cover.opacity > 0

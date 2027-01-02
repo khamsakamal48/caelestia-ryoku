@@ -20,7 +20,7 @@ import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 RYOSTORE_REPO = "https://github.com/Ryoku-dev/ryostore.git"
-RYOSTORE_REV = "30cd56919f2a3c5e6664618144553d0407fec0cf"  # 2026-12-22: caelestia 2.5.1, upstream 18e5e00
+RYOSTORE_REV = "c02a0e9e460e2ee30d98bb5b856fc57521f86802"  # 2027-01-01, unstable-dev: caelestia 2.8.0, upstream d4880a2 (v2.7.0 + 7)
 OFFICIAL_ID = "caelestia"
 # At most 10 characters: Ryostore derives "<id>-<scheme>" contribution ids, capped at 31.
 ITEM_ID = "kcaelestia"
@@ -42,6 +42,7 @@ IMPORT_RULES = {
     "Caelestia.Images": "port/images",
     "Caelestia.Models": "port/models",
     "Caelestia.Multimedia": "port/multimedia",
+    "Caelestia.Scheme": "port/scheme",
     "Caelestia.Services": "port/services",
     "Caelestia.Shaders": "port/shaders",
     "Caelestia.State": "port/state",

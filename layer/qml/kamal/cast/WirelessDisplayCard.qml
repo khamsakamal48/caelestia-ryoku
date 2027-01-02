@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import "../../components"
 import "../../components/controls"
 import "../../services"
@@ -41,7 +42,7 @@ StyledRect {
     implicitHeight: nonAnimHeight
 
     radius: Tokens.rounding.large
-    color: Colours.tPalette.m3surfaceContainer
+    color: Colours.tPalette.surfaceContainer
     clip: true
 
     ColumnLayout {
@@ -62,14 +63,14 @@ StyledRect {
                 implicitHeight: icon.implicitHeight + Tokens.padding.large
 
                 radius: Tokens.rounding.full
-                color: root.active ? Colours.palette.m3secondary : Colours.palette.m3secondaryContainer
+                color: root.active ? Colours.palette.secondary : Colours.palette.secondaryContainer
 
                 MaterialIcon {
                     id: icon
 
                     anchors.centerIn: parent
                     text: WirelessDisplay.phase === "casting" ? "cast_connected" : "cast"
-                    color: root.active ? Colours.palette.m3onSecondary : Colours.palette.m3onSecondaryContainer
+                    color: root.active ? Colours.palette.onSecondary : Colours.palette.onSecondaryContainer
                     fontStyle: Tokens.font.icon.large
                 }
             }
@@ -88,7 +89,7 @@ StyledRect {
                 StyledText {
                     Layout.fillWidth: true
                     text: root.subtitle
-                    color: WirelessDisplay.phase === "failed" || WirelessDisplay.searchError ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+                    color: WirelessDisplay.phase === "failed" || WirelessDisplay.searchError ? Colours.palette.error : Colours.palette.onSurfaceVariant
                     font: Tokens.font.body.small
                     wrapMode: Text.WordWrap
                 }
@@ -115,7 +116,7 @@ StyledRect {
             Layout.fillWidth: true
             visible: WirelessDisplay.phase === "casting" && WirelessDisplay.slowNet
             text: Tr.tr("Internet will be slow while casting: the TV and your Wi-Fi are on different channels")
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
             font: Tokens.font.body.small
             wrapMode: Text.WordWrap
         }
@@ -149,7 +150,7 @@ StyledRect {
                 Layout.fillWidth: true
                 implicitHeight: row.implicitHeight + Tokens.padding.medium * 2
                 radius: Tokens.rounding.medium
-                color: Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
+                color: Colours.layer(Colours.palette.surfaceContainerHighest, 2)
 
                 StateLayer {
                     onClicked: WirelessDisplay.connect(display.modelData)
@@ -166,7 +167,7 @@ StyledRect {
 
                     MaterialIcon {
                         text: "tv"
-                        color: Colours.palette.m3onSurfaceVariant
+                        color: Colours.palette.onSurfaceVariant
                     }
 
                     ColumnLayout {
@@ -183,7 +184,7 @@ StyledRect {
                             Layout.fillWidth: true
                             visible: !display.modelData.ready
                             text: Tr.tr("Open its screen-share mode first")
-                            color: Colours.palette.m3onSurfaceVariant
+                            color: Colours.palette.onSurfaceVariant
                             font: Tokens.font.body.small
                             wrapMode: Text.WordWrap
                         }
@@ -202,7 +203,7 @@ StyledRect {
         // The choice lives in the service, so a click never toggles it off.
         type: TextButton.Tonal
         isToggle: false
-        activeColour: Colours.palette.m3secondary
-        inactiveColour: Colours.palette.m3secondaryContainer
+        activeColour: Colours.palette.secondary
+        inactiveColour: Colours.palette.secondaryContainer
     }
 }

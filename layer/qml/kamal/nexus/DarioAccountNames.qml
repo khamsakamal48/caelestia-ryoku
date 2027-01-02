@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import "../../components"
 import "../../services"
 import "../services"
@@ -39,7 +40,7 @@ ColumnLayout {
             anchors.margins: Tokens.padding.largeIncreased
             text: AiUsage.darioError ? Tr.tr("No accounts to list: %1").arg(AiUsage.darioError) : Tr.tr("No accounts read from the proxy yet")
             font: Tokens.font.body.small
-            color: Colours.palette.m3outline
+            color: Colours.palette.outline
             wrapMode: Text.Wrap
         }
     }

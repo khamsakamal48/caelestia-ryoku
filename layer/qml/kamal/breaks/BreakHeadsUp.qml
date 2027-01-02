@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Wayland
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import "../../components"
 import "../../components/controls"
 import "../../services"
@@ -40,7 +41,7 @@ PanelWindow {
         implicitWidth: row.implicitWidth + Tokens.padding.large * 2
         implicitHeight: row.implicitHeight + Tokens.padding.large * 2
         radius: Tokens.rounding.large
-        color: Colours.tPalette.m3surfaceContainer
+        color: Colours.tPalette.surfaceContainer
 
         Behavior on y {
             Anim {
@@ -64,7 +65,7 @@ PanelWindow {
                 implicitWidth: implicitHeight
                 implicitHeight: icon.implicitHeight + Tokens.padding.medium * 2
                 radius: Tokens.rounding.full
-                color: Colours.palette.m3primaryContainer
+                color: Colours.palette.primaryContainer
 
                 MaterialIcon {
                     id: icon
@@ -72,7 +73,7 @@ PanelWindow {
                     anchors.centerIn: parent
                     text: "directions_walk"
                     fill: 1
-                    color: Colours.palette.m3onPrimaryContainer
+                    color: Colours.palette.onPrimaryContainer
                     fontStyle: Tokens.font.icon.large
                 }
             }
@@ -82,13 +83,13 @@ PanelWindow {
 
                 StyledText {
                     text: Tr.tr("Movement break in %1").arg(Breaks.fmt(Breaks.headsUpLeft))
-                    color: Colours.palette.m3onSurface
+                    color: Colours.palette.onSurface
                     font: Tokens.font.title.small
                 }
 
                 StyledText {
                     text: Tr.tr("%1 minutes away from the screen").arg(+Breaks.settings.moveFor)
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                     font: Tokens.font.body.small
                 }
             }

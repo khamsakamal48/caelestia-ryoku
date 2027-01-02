@@ -4,7 +4,7 @@
 
 Ryoku 2.0's Ryostore ships an official, plain-QML port of Caelestia as a **subshell** (`caelestia`, by Ryoku). This repo does not vendor Caelestia any more. `build-subshell.py` takes that official item at a pinned Ryostore commit, adds the files in `layer/` and a short list of anchored patches (`layer/patches.py`), and builds it as its own store item, **`kcaelestia`** ("Caelestia (Kamal)"). `install.sh` serves it from this checkout as a personal Ryostore source and installs it the supported way: no C++ plugin to compile, no forks of Ryoku files.
 
-Updating Caelestia therefore means updating the official item: bump `RYOSTORE_REV` in `build-subshell.py` and re-run `./install.sh`. Each patch asserts its anchor, so a change upstream fails the build instead of patching the wrong place.
+Updating Caelestia therefore means updating the official item: bump `RYOSTORE_REV` in `build-subshell.py` and re-run `./install.sh`. New Caelestia releases reach Ryostore's default branch, `unstable-dev`, first; its `main` holds the stable versions and can be several behind. The pin is now on `unstable-dev` (item 2.8.0), because stable is still 2.5.0. Each patch asserts its anchor, so a change upstream fails the build instead of patching the wrong place.
 
 ## Install
 
@@ -50,7 +50,7 @@ The keybinds are routes on Ryoku's surface bus (`ryoku-shell ipc call shell open
 
 ## What is official and what is ours
 
-From the official port (Caelestia upstream `18e5e00`, 2026-12-14, via Ryostore): the bar, frame and popouts, dashboard (media with lyrics, performance, weather, calendar), launcher with calculator, session menu, notification sidebar and Caelestia's own notification server, OSD on volume and brightness changes, utilities panel with recorder, Nexus, lock screen, desktop clock and visualiser, colour presets, Ryoku's session actions.
+From the official port (item 2.8.0, Caelestia v2.7.0 plus 7 later commits, upstream `d4880a2`, via Ryostore): the bar, frame and popouts, dashboard (media with lyrics, performance, weather, calendar), launcher with calculator, session menu, notification sidebar and Caelestia's own notification server, OSD on volume and brightness changes, utilities panel with recorder, Nexus, lock screen, desktop clock and visualiser, 46 colour palettes with smart scheme switching, wallpaper transitions, Ryoku's session actions. Caelestia's own region picker and annotation tool are not in the port; Ryoku's screenshot tool does that.
 
 Added by `layer/`:
 

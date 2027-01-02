@@ -24,8 +24,7 @@ ColumnLayout {
         id: picker
 
         title: Tr.tr("Select an OpenVPN file")
-        filterLabel: Tr.tr("OpenVPN profiles")
-        filters: ["ovpn", "conf"]
+        nameFilters: ["*.ovpn", "*.conf"]
         onAccepted: path => {
             root.file = path;
             root.error = "";

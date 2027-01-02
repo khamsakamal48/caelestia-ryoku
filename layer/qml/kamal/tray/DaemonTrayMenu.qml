@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Widgets
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import shell.services as R
 import "../../components"
 import "../../services"
@@ -113,7 +114,7 @@ StackView {
                 implicitHeight: isSeparator ? 1 : children.implicitHeight
 
                 radius: Tokens.rounding.full
-                color: isSeparator ? Colours.palette.m3outlineVariant : "transparent"
+                color: isSeparator ? Colours.palette.outlineVariant : "transparent"
 
                 Loader {
                     id: children
@@ -171,7 +172,7 @@ StackView {
                             anchors.leftMargin: icon.active ? Tokens.spacing.medium : 0
 
                             text: labelMetrics.elidedText
-                            color: item.entryEnabled ? Colours.palette.m3onSurface : Colours.palette.m3outline
+                            color: item.entryEnabled ? Colours.palette.onSurface : Colours.palette.outline
                         }
 
                         TextMetrics {
@@ -195,7 +196,7 @@ StackView {
 
                             sourceComponent: MaterialIcon {
                                 text: "chevron_right"
-                                color: item.entryEnabled ? Colours.palette.m3onSurface : Colours.palette.m3outline
+                                color: item.entryEnabled ? Colours.palette.onSurface : Colours.palette.outline
                             }
                         }
                     }
@@ -223,11 +224,11 @@ StackView {
                         anchors.rightMargin: -Tokens.padding.large
 
                         radius: Tokens.rounding.full
-                        color: Colours.palette.m3secondaryContainer
+                        color: Colours.palette.secondaryContainer
 
                         StateLayer {
                             radius: parent.radius
-                            color: Colours.palette.m3onSecondaryContainer
+                            color: Colours.palette.onSecondaryContainer
                             onClicked: root.pop()
                         }
                     }
@@ -240,13 +241,13 @@ StackView {
                         MaterialIcon {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "chevron_left"
-                            color: Colours.palette.m3onSecondaryContainer
+                            color: Colours.palette.onSecondaryContainer
                         }
 
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
                             text: Tr.trCtx("Back", "button")
-                            color: Colours.palette.m3onSecondaryContainer
+                            color: Colours.palette.onSecondaryContainer
                         }
                     }
                 }

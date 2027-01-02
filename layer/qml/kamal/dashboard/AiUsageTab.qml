@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import "../../components"
 import "../../components/controls"
 import "../../services"
@@ -49,7 +50,7 @@ ColumnLayout {
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
-                fillColor: Colours.palette.m3primary
+                fillColor: Colours.palette.primary
                 strokeColor: "transparent"
                 scale: Qt.size(logo.size / 24, logo.size / 24)
 
@@ -73,7 +74,7 @@ ColumnLayout {
         StyledText {
             text: !root.usage ? (AiUsage.useDario ? AiUsage.darioError || Tr.tr("Connecting…") : Tr.tr("No data yet")) : root.usage.updated_at ? Tr.tr("Updated %1").arg(root.clockTime(root.usage.updated_at)) + (AiUsage.useDario && AiUsage.observedAccounts.length < AiUsage.distinctAccounts.length ? ` · ${Tr.tr("pool from %1 of %2 accounts").arg(AiUsage.observedAccounts.length).arg(AiUsage.distinctAccounts.length)}` : "") + (AiUsage.claudeStale ? ` · ${AiUsage.useDario ? AiUsage.darioError : Tr.tr("last refresh failed")}` : "") : ""
             font: Tokens.font.body.small
-            color: AiUsage.claudeStale || (AiUsage.useDario && !root.usage && AiUsage.darioError) ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+            color: AiUsage.claudeStale || (AiUsage.useDario && !root.usage && AiUsage.darioError) ? Colours.palette.error : Colours.palette.onSurfaceVariant
         }
 
         IconButton {
@@ -115,7 +116,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.horizontalStretchFactor: 2
             Layout.fillHeight: true
-            color: Colours.tPalette.m3surfaceContainer
+            color: Colours.tPalette.surfaceContainer
             radius: Tokens.rounding.medium
             implicitWidth: dailyLayout.implicitWidth + Tokens.padding.extraLargeIncreased * 2
             implicitHeight: dailyLayout.implicitHeight + Tokens.padding.large * 2
@@ -140,7 +141,7 @@ ColumnLayout {
                     MaterialIcon {
                         text: "bar_chart"
                         fill: 1
-                        color: Colours.palette.m3primary
+                        color: Colours.palette.primary
                         fontStyle: Tokens.font.icon.builders.medium.weight(Font.DemiBold).build()
                     }
 
@@ -157,7 +158,7 @@ ColumnLayout {
                     Layout.alignment: Qt.AlignHCenter
                     text: day ? `${Qt.formatDate(new Date(`${day.date}T12:00:00`), "ddd d MMM")} · ${Tr.tr("%1 tokens").arg(AiUsage.formatTokens(day.tokens || 0))}` : Tr.tr("%1 tokens this week").arg(AiUsage.formatTokens(root.weekTokens))
                     font: Tokens.font.body.small
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                 }
 
                 // The days spread across the card, each bar centred in its share.
@@ -192,7 +193,7 @@ ColumnLayout {
                                     width: Math.min(parent.width, 36)
                                     height: Math.max(4, parent.height * (dayCol.modelData.tokens || 0) / daily.maxTokens)
                                     radius: Tokens.rounding.small
-                                    color: dayCol.highlighted ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
+                                    color: dayCol.highlighted ? Colours.palette.primary : Colours.palette.secondaryContainer
 
                                     Behavior on height {
                                         Anim {}
@@ -204,7 +205,7 @@ ColumnLayout {
                                 Layout.alignment: Qt.AlignHCenter
                                 text: Qt.formatDate(new Date(`${dayCol.modelData.date}T12:00:00`), "ddd")
                                 font: Tokens.font.body.small
-                                color: dayCol.highlighted ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                                color: dayCol.highlighted ? Colours.palette.primary : Colours.palette.onSurfaceVariant
                             }
 
                             HoverHandler {
@@ -225,7 +226,7 @@ ColumnLayout {
             visible: !root.anyCard
             text: Tr.tr("Enable AI usage widgets in the dashboard settings")
             font: Tokens.font.body.medium
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
         }
     }
 
@@ -337,7 +338,7 @@ ColumnLayout {
         property bool warn
 
         Layout.fillWidth: true
-        color: Colours.tPalette.m3surfaceContainer
+        color: Colours.tPalette.surfaceContainer
         radius: Tokens.rounding.medium
         implicitWidth: statLayout.implicitWidth + Tokens.padding.large * 2
         implicitHeight: statLayout.implicitHeight + Tokens.padding.medium * 2
@@ -354,13 +355,13 @@ ColumnLayout {
 
                 MaterialIcon {
                     text: stat.icon
-                    color: stat.warn ? Colours.palette.m3error : Colours.palette.m3primary
+                    color: stat.warn ? Colours.palette.error : Colours.palette.primary
                 }
 
                 StyledText {
                     text: stat.label
                     font: Tokens.font.body.small
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                 }
             }
 
@@ -368,7 +369,7 @@ ColumnLayout {
                 Layout.alignment: Qt.AlignHCenter
                 text: stat.value
                 font: Tokens.font.title.medium
-                color: stat.warn ? Colours.palette.m3error : Colours.palette.m3onSurface
+                color: stat.warn ? Colours.palette.error : Colours.palette.onSurface
             }
         }
     }
@@ -396,7 +397,7 @@ ColumnLayout {
         readonly property string reset7dIn: reset7dAt > 0 ? AiUsage.untilResetRough(reset7dAt / 1000) : ""
 
         Layout.fillWidth: true
-        color: Colours.tPalette.m3surfaceContainer
+        color: Colours.tPalette.surfaceContainer
         radius: Tokens.rounding.medium
         implicitWidth: accLayout.implicitWidth + Tokens.padding.large * 2
         implicitHeight: accLayout.implicitHeight + Tokens.padding.small * 2
@@ -426,7 +427,7 @@ ColumnLayout {
             MaterialIcon {
                 text: acc.parked ? "block" : acc.unread ? "hourglass_empty" : "account_circle"
                 fill: acc.unread ? 0 : 1
-                color: acc.parked ? Colours.palette.m3error : acc.unread ? Colours.palette.m3outline : Colours.palette.m3primary
+                color: acc.parked ? Colours.palette.error : acc.unread ? Colours.palette.outline : Colours.palette.primary
                 fontStyle: Tokens.font.icon.medium
             }
 
@@ -434,7 +435,7 @@ ColumnLayout {
                 Layout.preferredWidth: acc.nameWidth
                 text: accHover.hovered ? [acc.modelData.name !== acc.modelData.alias ? acc.modelData.alias : "", acc.modelData.email, acc.modelData.tier, acc.parked ? acc.modelData.status : acc.unread ? Tr.tr("no reading yet") : ""].filter(Boolean).join(" · ") : acc.modelData.name
                 font: accHover.hovered ? Tokens.font.body.small : Tokens.font.title.small
-                color: acc.parked ? Colours.palette.m3error : accHover.hovered ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3onSurface
+                color: acc.parked ? Colours.palette.error : accHover.hovered ? Colours.palette.onSurfaceVariant : Colours.palette.onSurface
                 elide: Text.ElideRight
             }
 
@@ -457,7 +458,7 @@ ColumnLayout {
                 horizontalAlignment: Text.AlignRight
                 text: Tr.tr("%1 req").arg(acc.modelData.requests)
                 font: Tokens.font.body.small
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
             }
         }
     }
@@ -472,7 +473,7 @@ ColumnLayout {
         property bool known: true
         // When this window rolls ("in 4h 3m", "in 5d", a time on hover); a dash when unknown.
         property string reset: ""
-        readonly property color accent: Math.round(value * 100) >= AiUsage.settings.warnThreshold ? Colours.palette.m3error : Colours.palette.m3primary
+        readonly property color accent: Math.round(value * 100) >= AiUsage.settings.warnThreshold ? Colours.palette.error : Colours.palette.primary
 
         Layout.fillWidth: true
         spacing: Tokens.spacing.small
@@ -480,7 +481,7 @@ ColumnLayout {
         StyledText {
             text: meter.label
             font: Tokens.font.body.small
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
         }
 
         StyledRect {
@@ -489,7 +490,7 @@ ColumnLayout {
             implicitWidth: 96
             implicitHeight: 6
             radius: Tokens.rounding.full
-            color: Colours.palette.m3secondaryContainer
+            color: Colours.palette.secondaryContainer
 
             StyledRect {
                 width: meter.known ? parent.width * Math.min(1, meter.value) : 0
@@ -508,7 +509,7 @@ ColumnLayout {
             horizontalAlignment: Text.AlignRight
             text: meter.known ? Strings.percentOne(meter.value) : "—"
             font: Tokens.font.body.small
-            color: meter.known ? meter.accent : Colours.palette.m3outline
+            color: meter.known ? meter.accent : Colours.palette.outline
         }
 
         StyledText {
@@ -516,7 +517,7 @@ ColumnLayout {
             visible: AiUsage.settings.showCountdown
             text: meter.reset || "—"
             font: Tokens.font.body.small
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
             elide: Text.ElideRight
         }
     }
@@ -530,12 +531,12 @@ ColumnLayout {
         required property string icon
         required property real value
         required property int resetTs
-        readonly property color accent: Math.round(value * 100) >= AiUsage.settings.warnThreshold ? Colours.palette.m3error : Colours.palette.m3primary
+        readonly property color accent: Math.round(value * 100) >= AiUsage.settings.warnThreshold ? Colours.palette.error : Colours.palette.primary
 
         Layout.fillWidth: true
         Layout.horizontalStretchFactor: 1
         Layout.fillHeight: true
-        color: Colours.tPalette.m3surfaceContainer
+        color: Colours.tPalette.surfaceContainer
         radius: Tokens.rounding.medium
         implicitWidth: cardLayout.implicitWidth + Tokens.padding.extraLargeIncreased * 2
         implicitHeight: cardLayout.implicitHeight + Tokens.padding.large * 2
@@ -602,7 +603,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignHCenter
                         text: Tr.trCtx("Used", "plan limit used")
                         font: Tokens.font.body.small
-                        color: Colours.palette.m3onSurfaceVariant
+                        color: Colours.palette.onSurfaceVariant
                     }
                 }
             }
