@@ -52,6 +52,7 @@ cross-references below still hold.
 | [Zen picture-in-picture tiles](#28-zen-picture-in-picture-tiles) | Zen's picture-in-picture video takes half the workspace like a normal window | Keep (**automatic**: `install.sh` applies it) | `hypr/user-blocks.lua` (zen-pip) |
 | [Fingerprint prompt over the password box](#29-fingerprint-prompt-over-the-password-box) | The lock screen's fingerprint prompt covers the password box | Keep (**automatic** on a Mac) | `lock-fingerprint/` |
 | [Voice typing card over the bar](#30-voice-typing-card-over-the-bar) | The voice typing card opens on top of Caelestia's bar | Keep (**automatic** on a Mac) | `dictation-card/` |
+| [Wispr Flow blurs the wallpaper](#31-wispr-flow-blurs-the-wallpaper) | With Wispr Flow running, the wallpaper is blurry on empty workspaces | Keep (**automatic** on a Mac) | `wispr-blur/` |
 
 ## 2. AC-awake clamshell
 
@@ -954,3 +955,24 @@ changes that line. If the card is back on the bar after an update, run
 **Apply.** `bash fixes/dictation-card/install.sh`, then `ryoku reload`.
 
 **Undo.** `bash fixes/dictation-card/install.sh --uninstall`, then `ryoku reload`.
+
+## 31. Wispr Flow blurs the wallpaper
+
+**Problem.** Ryoku blurs and dims the wallpaper when the workspace has a window
+(Ryoku Settings > Window style > Blur and dim behind windows). Wispr Flow keeps
+a small "Status" window, its recording pill, pinned to every workspace. Ryoku
+counts it, so the wallpaper is blurry even on an empty workspace.
+
+**Check.** On an empty workspace, `hyprctl clients` lists a `wispr-flow` window
+titled `Status` with `pinned: 1`.
+
+**Fix.** `wispr-blur.sh` edits
+`~/.config/quickshell/shell/modules/desktop/WindowPresence.js` to skip that
+window. Real windows, including Wispr Flow's own, still blur the wallpaper.
+Ryoku replaces the file on updates, so a user path unit re-runs the script when
+`ryoku materialize` finishes. It leaves the file alone if Ryoku changes the
+count. If the blur is back after an update, run `ryoku reload`.
+
+**Apply.** `bash fixes/wispr-blur/install.sh`, then `ryoku reload`.
+
+**Undo.** `bash fixes/wispr-blur/install.sh --uninstall`, then `ryoku reload`.

@@ -1,0 +1,10 @@
+[Unit]
+Description=Ignore Wispr Flow's status pill again when Ryoku replaces its shell
+
+[Path]
+# ryoku materialize writes this last, once the new shell files are in place.
+PathChanged=%h/.local/state/ryoku/materialized-base
+Unit=wispr-blur.service
+
+[Install]
+WantedBy=default.target

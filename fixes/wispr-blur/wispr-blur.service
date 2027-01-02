@@ -1,0 +1,6 @@
+[Unit]
+Description=Keep the wallpaper sharp behind Wispr Flow's status pill
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/lib/ryoku-fixes/bin/wispr-blur

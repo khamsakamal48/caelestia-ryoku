@@ -255,6 +255,9 @@ if ((MAC)); then
     step "Voice typing card off the bar (fix 30)"
     "$HERE/fixes/dictation-card/install.sh" || warn "voice typing card failed; re-run fixes/dictation-card/install.sh"
 
+    step "Wallpaper stays sharp behind Wispr Flow's status pill (fix 31)"
+    "$HERE/fixes/wispr-blur/install.sh" || warn "Wispr Flow blur fix failed; re-run fixes/wispr-blur/install.sh"
+
     step "Wallpaper rotation watchdog (fix 12)"
     if install -Dm755 "$HERE/fixes/wallpaper/rotation-watchdog.sh" "$HOME/.local/bin/ryogami-rotation-watchdog" \
         && install -Dm644 -t "$CONFIG/systemd/user" "$HERE"/fixes/wallpaper/rotation-watchdog.{service,timer} \
