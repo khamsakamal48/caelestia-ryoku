@@ -162,6 +162,18 @@ PATCHES = [
     ("qml/modules/utilities/Content.qml",
      "            id: toggles\n\n            Layout.fillWidth: true\n",
      "            id: toggles\n\n            Layout.fillWidth: true\n            z: 2 // kamal: toggle tips overlap the recorder card\n"),
+    # Keep awake: say when the machine will not sleep even with the switch off,
+    # and pick up a sleep block started outside the two panels.
+    ("qml/modules/utilities/cards/IdleInhibit.qml", 'import "../../../port/state"\n',
+     'import "../../../port/state"\nimport "../../../kamal/services"\n'),
+    ("qml/modules/utilities/cards/IdleInhibit.qml",
+     "    color: Colours.tPalette.surfaceContainer\n    clip: true\n",
+     "    color: Colours.tPalette.surfaceContainer\n    clip: true\n\n    onVisibleChanged: if (visible) KeepAwake.refresh()\n    Component.onCompleted: KeepAwake.refresh()\n"),
+    ("qml/modules/utilities/cards/IdleInhibit.qml",
+     ': Tr.trCtx("Normal power management", "idle inhibitor")',
+     ': KeepAwake.neverSleeps ? (UPower.onBattery ? Tr.tr("Won\'t sleep on battery") : Tr.tr("Won\'t sleep while plugged in")) : Tr.trCtx("Normal power management", "idle inhibitor")'),
+    ("qml/modules/utilities/cards/IdleInhibit.qml", "import QtQuick.Layouts\n",
+     "import QtQuick.Layouts\nimport Quickshell.Services.UPower\n"),
     # The wireless display (Miracast) card, between the recorder and the toggles.
     ("qml/modules/utilities/Content.qml", 'import "cards"\n',
      'import "cards"\nimport "../../kamal/cast"\nimport "../../kamal/services"\n'),

@@ -5,6 +5,7 @@ import Quickshell
 import Ryoku.Ui.Singletons as RUi
 import "../../config"
 import "../../components"
+import "../services"
 
 // Ryoku's Controls (Super+Escape, ~/.config/hypr/user.lua), its content
 // untouched, hosted as a Caelestia drawer: centred on the right border and
@@ -24,6 +25,8 @@ Item {
     readonly property var ryokuUi: RUi.Tokens
     readonly property real s: ryokuUi.uiScaleFor(screen ? screen.name : "")
     property real offsetScale: shouldBeActive ? 0 : 1
+
+    onShouldBeActiveChanged: if (shouldBeActive) KeepAwake.refresh()
 
     visible: offsetScale < 1
     anchors.rightMargin: (-implicitWidth - 5) * offsetScale

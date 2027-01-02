@@ -7,8 +7,8 @@
 #   ./install.sh              build, install / update and apply
 #   ./install.sh --no-apply   install / update without switching the shell to it
 #   ./install.sh --ssh        also turn on the SSH server (fix 15)
-#   ./install.sh --lid-awake  also keep running with the lid shut on power, and
-#                             never suspend when idle on power (fixes 2, 16, 19)
+#   ./install.sh --lid-awake  also keep running with the lid shut on power
+#                             (fixes 2, 19); it still sleeps when idle, see fix 16
 #
 # An Apple Silicon Mac (Ryoku from github.com/khamsakamal48/ryoku-mac) is detected.
 # There it leaves out Miracast and the boot splash, and adds the fixes that
@@ -281,11 +281,11 @@ if ((SSH)); then
     "$HERE/fixes/ssh/setup-sshd.sh" || warn "SSH setup failed; re-run fixes/ssh/setup-sshd.sh"
 fi
 if ((LID_AWAKE)); then
-    step "Keep running with the lid shut on power (fixes 2, 16, 19)"
+    step "Keep running with the lid shut on power (fixes 2, 19)"
     guard=()
     ((MAC)) && guard=(--no-guard)
-    { "$HERE/fixes/clamshell/install.sh" "${guard[@]}" && ryoku-power idle set ac.suspendSec 0 && ryoku-idle apply; } \
-        || warn "lid setup failed; see fixes 2, 16 and 19 in fixes/README.md"
+    "$HERE/fixes/clamshell/install.sh" "${guard[@]}" \
+        || warn "lid setup failed; see fixes 2 and 19 in fixes/README.md"
 fi
 
 step "Done: $ITEM $version"

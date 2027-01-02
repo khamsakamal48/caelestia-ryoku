@@ -9,7 +9,7 @@ applies.
 
 **On an Apple Silicon Mac** `install.sh` also applies fixes 8, 12, 20, 29, 30 and the
 `tile-gnome-apps` and `ryoport-workspaces` window rules. `--ssh` adds fix 15, and
-`--lid-awake` adds fixes 2, 16 and 19. Do not apply these there:
+`--lid-awake` adds fixes 2 and 19. Do not apply these there:
 
 - 3: reads the lid from `/proc/acpi`, which a Mac does not have.
 - 22: ends in hibernate, which a Mac cannot do, and reads the lid the same way.
@@ -37,7 +37,7 @@ cross-references below still hold.
 | [Clipboard in RDP/VM](#11-clipboard-in-rdpvm) | Ctrl+C in a Windows RDP/VM window needs 2-3 tries | **Test first**: it shadows a packaged binary | `clipboard/wl-clip-persist` |
 | [Wallpaper auto-rotate](#12-wallpaper-auto-rotate) | Auto-rotate is on, but the wallpaper never changes | Keep | `wallpaper/` |
 | [OpenSSH server](#15-openssh-server) | No SSH access to the laptop | Keep | `ssh/setup-sshd.sh` |
-| [Docked laptop suspends](#16-docked-laptop-suspends) | Docked laptop goes unreachable after ~30 minutes | Keep (`ac.suspendSec 0` survived) | none (`ryoku-power` only) |
+| [Docked laptop suspends](#16-docked-laptop-suspends) | Docked laptop goes unreachable after ~30 minutes | **Off since 2027-01-03**: use Keep awake instead | none (`ryoku-power` only) |
 | [Black lock after display sleep](#17-black-lock-after-display-sleep) | Docked and locked: after monitor sleep, HDMI and VNC are black | **Test first**: 2.0 restores lock surfaces itself | `lock/lock-surface-watchdog.{sh,service}` |
 | [Docked suspend on monitor sleep](#18-docked-suspend-on-monitor-sleep) | Docked: unreachable after the screens turn off | **Built in** (as fix 2) | `clamshell/install.sh` |
 | [Lid suspends on the login screen](#19-lid-suspends-on-the-login-screen) | Lid shut on AC at the login screen suspends | Keep | `clamshell/logind-ac-awake.conf` |
@@ -407,6 +407,11 @@ No firewall runs on this laptop, so port 22 is open to the LAN. Tested
 **Undo.** `fixes/ssh/setup-sshd.sh --uninstall`.
 
 ## 16. Docked laptop suspends
+
+**Not applied since 2027-01-03.** It kept the laptop awake whenever it was
+plugged in, with Keep awake off in both panels. Sleep after 30 minutes idle on
+AC is back (the Undo below), and `install.sh --lid-awake` no longer turns it
+off. To keep a docked laptop reachable over SSH or VNC, turn on Keep awake.
 
 **Problem.** With HDMI and power connected, closing the lid worked: the panel
 went off and the laptop stayed awake (fix 14 held). About 30 minutes later the
@@ -809,7 +814,7 @@ fonts, so it is ready whenever they are installed. Quit and reopen Zen after.
 **Problem.** Docked and idle on AC, the monitor kept lighting up with the lock
 screen, 9 times between 17:24 and 19:34 on 2026-12-25, with no input. The
 laptop was not asleep: on AC only the screen turns off (11 minutes), because
-fix 16 turned AC suspend off. Two things woke the screen:
+fix 16 turned AC suspend off at the time. Two things woke the screen:
 
 1. The BenQ drops its HDMI link for about 0.35 s when it enters deep standby,
    40 s to 16 minutes after the screen turns off. Hyprland brings the display
